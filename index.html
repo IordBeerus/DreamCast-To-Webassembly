@@ -658,6 +658,47 @@
     if (file && !document.getElementById('home').hidden) startGame(file);
   });
 
+  // flycast-wasm's tuned options for this build (config/dreamcast-core-options.json).
+  const CORE_OPTIONS = {
+    reicast_boot_to_bios: 'disabled',
+    reicast_threaded_rendering: 'disabled',
+    reicast_synchronous_rendering: 'disabled',
+    reicast_internal_resolution: '640x480',
+    reicast_mipmapping: 'disabled',
+    reicast_anisotropic_filtering: '1',
+    reicast_texupscale: 'disabled',
+    reicast_enable_rttb: 'disabled',
+    reicast_enable_purupuru: 'disabled',
+    reicast_alpha_sorting: 'per-strip (fast, least accurate)',
+    reicast_delay_frame_swapping: 'disabled',
+    reicast_frame_skipping: 'enabled',
+    reicast_framerate: 'normal',
+  };
+  // Options this build can't run without. This core has no threads, so with threaded
+  // rendering on, the game loads but the screen stays black.
+  const FORCED_OPTIONS = { reicast_threaded_rendering: 'disabled' };
+
+  // EmulatorJS saves each game's settings and prefers them over the page's defaults,
+  // so a game first run with the wrong value would keep it. Correct saved values.
+  function forceSavedOptions(forced) {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!/^ejs-.*-settings$/.test(key)) continue;
+        const saved = JSON.parse(localStorage.getItem(key));
+        if (!saved || !saved.settings) continue;
+        let changed = false;
+        for (const [option, value] of Object.entries(forced)) {
+          if (option in saved.settings && saved.settings[option] !== value) {
+            saved.settings[option] = value;
+            changed = true;
+          }
+        }
+        if (changed) localStorage.setItem(key, JSON.stringify(saved));
+      }
+    } catch { /* storage unavailable: nothing saved to correct */ }
+  }
+
   let started = false;
   async function startGame(file) {
     if (started) return;
@@ -688,12 +729,10 @@
     // Without this, EmulatorJS wraps .cdi/.gdi files in a generated .cue that treats them
     // as raw CD tracks, so Flycast can't read them and the game fails to start.
     window.EJS_disableCue = true;
-    if (biosUrl) {
-      window.EJS_biosUrl = biosUrl;
-    } else {
-      // No BIOS: ask Flycast for its high-level BIOS (the option key differs by version).
-      window.EJS_defaultOptions = { flycast_hle_bios: 'enabled', reicast_hle_bios: 'enabled' };
-    }
+    if (biosUrl) window.EJS_biosUrl = biosUrl;
+    const hle = biosUrl ? 'disabled' : 'enabled'; // no BIOS files: use Flycast's built-in replacement
+    window.EJS_defaultOptions = { ...CORE_OPTIONS, reicast_hle_bios: hle };
+    forceSavedOptions({ ...FORCED_OPTIONS, reicast_hle_bios: hle });
 
     // EmulatorJS won't take an icon for its context-menu button, so swap that one when the toolbar appears.
     const swapMenuIcon = new MutationObserver(() => {
