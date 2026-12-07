@@ -113,7 +113,10 @@ fi
 python3 "$ROOT/tools/patch_build_prod.py" flycast-wasm/build-prod.sh
 (
   cd flycast-wasm
-  EJS_RA="$WORK/EJS-RetroArch" OUT_DIR="$WORK/flycast-wasm/out" bash build-prod.sh
+  # tools/gl_override.js answers GL_EXTENSIONS without raising GL_INVALID_ENUM,
+  # which otherwise made RetroArch's video driver fail (black screen for every game).
+  EJS_RA="$WORK/EJS-RetroArch" OUT_DIR="$WORK/flycast-wasm/out" \
+    GL_OVERRIDE="$ROOT/tools/gl_override.js" bash build-prod.sh
 )
 WASM="$WORK/flycast-wasm/out/flycast_libretro.wasm"
 JS="$WORK/flycast-wasm/out/flycast_libretro.js"
