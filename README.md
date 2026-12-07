@@ -50,6 +50,7 @@ Use any local server above, or the online version.
 - Service workers need `localhost` or HTTPS. Opening the site at `http://<your LAN IP>` from another device won't enable threads.
 - If the page still warns that threads aren't available after a reload, check that the browser isn't in private mode, where service workers may be off.
 - Windows CE titles (e.g. Sega Rally 2) don't run yet: the JIT lacks SH4 MMU support.
+- Bios are on bios folder you download them and add them to the bios page.
 
 ## If something fails
 
