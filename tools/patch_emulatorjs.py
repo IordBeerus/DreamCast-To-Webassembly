@@ -11,6 +11,12 @@
    HLE BIOS), and with those wrong the game loads to a black screen. Fall back
    to the default options instead.
 
+3. Verbose logging: EJS_DEBUG_XX both loads the unminified sources (needed,
+   because the git checkout has no minified files) and turns on debug mode,
+   which starts RetroArch with -v, logs every core message to the console and
+   disables core caching. Debug mode now also needs EJS_VERBOSE, so the page
+   can load the sources without slowing games down.
+
 Usage: python3 patch_emulatorjs.py path/to/data/src/emulator.js
 Fails loudly if the expected code isn't found, e.g. after an EmulatorJS update.
 """
@@ -50,6 +56,13 @@ PATCHES = [
         return "";
     }
     loadSettings() {""",
+    ),
+    (
+        "verbose logging",
+        "flycast-web patch: verbose logging is opt-in",
+        """        this.debug = (window.EJS_DEBUG_XX === true);""",
+        """        // flycast-web patch: verbose logging is opt-in (EJS_DEBUG_XX alone only loads the sources).
+        this.debug = (window.EJS_DEBUG_XX === true && window.EJS_VERBOSE === true);""",
     ),
 ]
 

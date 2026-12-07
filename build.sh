@@ -157,6 +157,11 @@ for name in flycast-wasm flycast-thread-wasm flycast-legacy-wasm \
             flycast-thread-legacy-wasm flycast-legacy-thread-wasm; do
   cp "$WORK/flycast-wasm.data" "$SITE/data/cores/$name.data"
 done
+# Core report: a new buildStart per build lets EmulatorJS cache the core between
+# visits and fetch a fresh copy after each update (without it, nothing is cached).
+mkdir -p "$SITE/data/cores/reports"
+printf '{"buildStart": %s, "options": {"defaultWebGL2": true}}\n' "$(date +%s)" \
+  > "$SITE/data/cores/reports/flycast.json"
 
 # --- 8. BIOS (optional, your own dump) ----------------------------------------
 mkdir -p "$SITE/bios"

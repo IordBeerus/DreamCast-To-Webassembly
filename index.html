@@ -378,12 +378,24 @@
     <h2 id="settings-title"><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><path d="M36 96l-8 10M84 96l8 10" stroke="#a61f1a" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="24" r="13" fill="url(#dc-bell)" stroke="#c08a12" stroke-width="2"/><circle cx="88" cy="24" r="13" fill="url(#dc-bell)" stroke="#c08a12" stroke-width="2"/><circle cx="60" cy="64" r="40" fill="url(#dc-red)" stroke="#a61f1a" stroke-width="2.5"/><circle cx="60" cy="64" r="29" fill="#fff8ee" stroke="#e7c9b8" stroke-width="2"/><path d="M60 64V44M60 64l13 7" stroke="#3b2b2b" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="64" r="4" fill="#3b2b2b"/><path d="M34 46a30 30 0 0 1 18-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/></svg> Settings</h2>
     <div class="rows inner">
       <div class="row">
+        <span class="label"><strong>Performance</strong><small id="perf-about"></small></span>
+        <button id="opt-perf" class="pill teal" type="button">Auto</button>
+      </div>
+      <div class="row">
+        <span class="label"><strong>Show FPS</strong><small>Frames per second in the corner of the game, to check how smoothly it runs.</small></span>
+        <button id="opt-fps" class="pill teal" type="button" aria-pressed="false">Off</button>
+      </div>
+      <div class="row">
         <span class="label"><strong>Menu sounds</strong><small>Soft blips when you move and choose.</small></span>
         <button id="opt-sounds" class="pill teal" type="button" aria-pressed="true">On</button>
       </div>
       <div class="row">
         <span class="label"><strong>Start-up intro</strong><small>The short white intro when you open the page.</small></span>
         <button id="opt-intro" class="pill teal" type="button" aria-pressed="true">On</button>
+      </div>
+      <div class="row">
+        <span class="label"><strong>Detailed log</strong><small>For troubleshooting only. Writes the emulator's log to the browser console, which slows games down.</small></span>
+        <button id="opt-verbose" class="pill teal" type="button" aria-pressed="false">Off</button>
       </div>
       <div class="row">
         <span class="label"><strong>Saved game settings</strong><small id="saved-count">Controls and options the emulator saved for each game.</small></span>
@@ -403,6 +415,7 @@
       <li>Your discs and BIOS stay on this device and are never uploaded.</li>
       <li>In a game, move the pointer over the screen for the toolbar. Change buttons under Control Settings.</li>
       <li>Menus: arrow keys or the d-pad to move, Enter or A to choose, Esc or B to go back.</li>
+      <li>If a game stutters, set Performance to Smooth in Settings. On a Chromebook it also helps to plug in the charger (Chromebooks slow down on battery), close other tabs, and play in fullscreen. CHD files use much less memory than GDI sets.</li>
       <li>Runs Flycast compiled to WebAssembly (flycast-wasm) with EmulatorJS. <a href="https://github.com/IordBeerus/DreamCast-To-Webassembly">Source on GitHub</a></li>
     </ul>
     <div class="foot"><button class="pill back" type="button" data-back>Back</button></div>
@@ -673,6 +686,16 @@
   function refreshSettings() {
     setToggle(document.getElementById('opt-sounds'), prefs.get('sounds', true));
     setToggle(document.getElementById('opt-intro'), prefs.get('intro', true));
+    setToggle(document.getElementById('opt-fps'), prefs.get('fps', false));
+    setToggle(document.getElementById('opt-verbose'), prefs.get('verbose', false));
+    const { choice, preset } = currentPreset();
+    const device = deviceProfile();
+    const perfButton = document.getElementById('opt-perf');
+    perfButton.textContent = choice === 'auto' ? `Auto: ${PRESETS[preset].label}` : PRESETS[preset].label;
+    const deviceNote = choice === 'auto'
+      ? ` Auto chose this for ${device.chromebook ? 'a Chromebook' : 'this device'}${device.cores ? ` with ${device.cores} CPU cores` : ''}${device.memory ? ` and about ${device.memory} GB of memory` : ''}.`
+      : '';
+    document.getElementById('perf-about').textContent = PRESETS[preset].about + deviceNote + ' Applies when a game starts.';
     const n = savedGameKeys().length;
     document.getElementById('saved-count').textContent = n
       ? `Controls and options saved for ${n} game${n === 1 ? '' : 's'}. Reset if a game misbehaves.`
@@ -681,6 +704,14 @@
   }
   document.getElementById('opt-sounds').addEventListener('click', () => { prefs.set('sounds', !prefs.get('sounds', true)); refreshSettings(); blip('select'); });
   document.getElementById('opt-intro').addEventListener('click', () => { prefs.set('intro', !prefs.get('intro', true)); refreshSettings(); blip('select'); });
+  document.getElementById('opt-fps').addEventListener('click', () => { prefs.set('fps', !prefs.get('fps', false)); refreshSettings(); blip('select'); });
+  document.getElementById('opt-verbose').addEventListener('click', () => { prefs.set('verbose', !prefs.get('verbose', false)); refreshSettings(); blip('select'); });
+  document.getElementById('opt-perf').addEventListener('click', () => {
+    const { choice } = currentPreset();
+    const next = PRESET_ORDER[(PRESET_ORDER.indexOf(choice) + 1) % PRESET_ORDER.length];
+    try { localStorage.setItem('dc-web-preset', next); } catch {}
+    refreshSettings(); blip('select');
+  });
   document.getElementById('opt-reset').addEventListener('click', () => {
     savedGameKeys().forEach((k) => localStorage.removeItem(k));
     blip('back');
@@ -1075,22 +1106,59 @@
     handleFiles(await filesFromDrop(e.dataTransfer));
   });
 
-  // flycast-wasm's tuned options for this build (config/dreamcast-core-options.json).
+  // Base options, based on flycast-wasm's tuned set (config/dreamcast-core-options.json)
+  // but with values Flycast accepts: three of theirs were invalid and silently fell
+  // back to defaults (anisotropic filtering 4x, among others), and four don't exist.
   const CORE_OPTIONS = {
-    reicast_boot_to_bios: 'disabled',
     reicast_threaded_rendering: 'disabled',
-    reicast_synchronous_rendering: 'disabled',
     reicast_internal_resolution: '640x480',
-    reicast_mipmapping: 'disabled',
-    reicast_anisotropic_filtering: '1',
-    reicast_texupscale: 'disabled',
+    reicast_mipmapping: 'enabled',
+    reicast_anisotropic_filtering: 'off',
+    reicast_texupscale: '1',
     reicast_enable_rttb: 'disabled',
-    reicast_enable_purupuru: 'disabled',
     reicast_alpha_sorting: 'per-strip (fast, least accurate)',
     reicast_delay_frame_swapping: 'disabled',
-    reicast_frame_skipping: 'enabled',
-    reicast_framerate: 'normal',
+    reicast_frame_skipping: 'disabled',
   };
+
+  /* Performance presets. Smooth suits Chromebooks and other low-power devices:
+     no audio DSP (Flycast enables it by default; it costs CPU every frame) and
+     every other frame skipped for drawing, while the game itself keeps full speed. */
+  const PRESETS = {
+    smooth: {
+      label: 'Smooth',
+      about: 'For Chromebooks and older laptops. Turns off the audio effects processor and draws every other frame, so the game keeps full speed.',
+      options: { reicast_enable_dsp: 'disabled', reicast_internal_resolution: '640x480', reicast_anisotropic_filtering: 'off', reicast_frame_skipping: '1', reicast_alpha_sorting: 'per-strip (fast, least accurate)' },
+    },
+    balanced: {
+      label: 'Balanced',
+      about: 'Native Dreamcast resolution with full audio effects. Good for most computers.',
+      options: { reicast_enable_dsp: 'enabled', reicast_internal_resolution: '640x480', reicast_anisotropic_filtering: 'off', reicast_frame_skipping: 'disabled', reicast_alpha_sorting: 'per-strip (fast, least accurate)' },
+    },
+    sharp: {
+      label: 'Sharp',
+      about: 'Double resolution and sharper textures. Needs a fast computer with a good graphics chip.',
+      options: { reicast_enable_dsp: 'enabled', reicast_internal_resolution: '1280x960', reicast_anisotropic_filtering: '4', reicast_frame_skipping: 'disabled', reicast_alpha_sorting: 'per-triangle (normal)' },
+    },
+  };
+  const PRESET_ORDER = ['auto', 'smooth', 'balanced', 'sharp'];
+
+  // What Auto picks: Smooth on Chromebooks and other low-power devices.
+  function deviceProfile() {
+    const ua = navigator.userAgent || '';
+    const chromebook = /\bCrOS\b/.test(ua) || navigator.userAgentData?.platform === 'Chrome OS';
+    const cores = navigator.hardwareConcurrency || 0;
+    const memory = navigator.deviceMemory || 0; // GB, rounded down by the browser; 0 if unknown
+    const lowPower = (cores > 0 && cores <= 4) || (memory > 0 && memory <= 4);
+    return { chromebook, cores, memory, preset: lowPower ? 'smooth' : 'balanced' };
+  }
+  function currentPreset() {
+    let choice = 'auto';
+    try { choice = localStorage.getItem('dc-web-preset') || 'auto'; } catch {}
+    if (!PRESET_ORDER.includes(choice)) choice = 'auto';
+    return { choice, preset: choice === 'auto' ? deviceProfile().preset : choice };
+  }
+
   // Options this build can't run without. This core has no threads, so with threaded
   // rendering on, the game loads but the screen stays black.
   const FORCED_OPTIONS = { reicast_threaded_rendering: 'disabled' };
@@ -1124,7 +1192,8 @@
     const biosUrl = userBiosUrl || await serverBios();
 
     for (const id of Object.values(screens)) document.getElementById(id).hidden = true;
-    document.querySelector('.sky').style.opacity = '.55';
+    // Stop the animated sky while playing: no cloud or ripple redraws behind the game.
+    document.querySelector('.sky').hidden = true;
     document.getElementById('player').hidden = false;
     document.getElementById('eject').hidden = false;
     document.getElementById('sysname').textContent = title;
@@ -1141,13 +1210,18 @@
     window.EJS_backgroundColor = '#000000';
     window.EJS_Buttons = EJS_BUTTONS;
     window.EJS_DEBUG_XX = true; // load EmulatorJS from source; the git checkout has no minified files
+    window.EJS_VERBOSE = prefs.get('verbose', false); // detailed logs slow games down, so they're opt-in
     // Without this, EmulatorJS wraps .cdi/.gdi files in a generated .cue that treats them
     // as raw CD tracks, so Flycast can't read them and the game fails to start.
     window.EJS_disableCue = true;
     if (biosUrl) window.EJS_biosUrl = biosUrl;
     const hle = biosUrl ? 'disabled' : 'enabled'; // no BIOS files: use Flycast's built-in replacement
-    window.EJS_defaultOptions = { ...CORE_OPTIONS, reicast_hle_bios: hle };
-    forceSavedOptions({ ...FORCED_OPTIONS, reicast_hle_bios: hle });
+    const { preset } = currentPreset();
+    const fps = prefs.get('fps', false) ? 'show' : 'hide';
+    const chosen = { ...PRESETS[preset].options, reicast_hle_bios: hle, fps };
+    window.EJS_defaultOptions = { ...CORE_OPTIONS, ...chosen };
+    // The chosen preset wins over settings EmulatorJS saved for this game earlier.
+    forceSavedOptions({ ...FORCED_OPTIONS, ...chosen });
 
     // EmulatorJS won't take an icon for its context-menu button, so swap that one when the toolbar appears.
     const swapMenuIcon = new MutationObserver(() => {
