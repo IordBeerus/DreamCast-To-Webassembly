@@ -20,6 +20,9 @@
   .secondary { background: #2a2c33; color: #e8e8ec; }
   input[type=file] { display: none; }
   small { color: #8a8a94; }
+  #bios-status { margin: 1rem 0 .25rem; line-height: 1.5; }
+  #bios-status div { margin: .15rem 0; }
+  button.link { background: none; border: 0; padding: 0; color: #8aa8ff; cursor: pointer; font: inherit; font-size: .875rem; text-decoration: underline; }
   #game { width: 100vw; height: 100vh; }
 </style>
 </head>
@@ -34,7 +37,8 @@
     <label for="file" class="primary">2. Choose game file</label>
     <input type="file" id="file" accept=".chd,.cdi,.gdi,.cue,.iso,.elf,.bin,.zip,.7z">
   </div>
-  <p id="bios-status"><small>BIOS: select dc_boot.bin and dc_flash.bin dumped from your own Dreamcast. Without them, Flycast's built-in BIOS replacement is used.</small></p>
+  <div id="bios-status"><small>BIOS: select dc_boot.bin (or dc_bios.bin) and dc_flash.bin dumped from your own Dreamcast. Without them, Flycast's built-in BIOS replacement is used.</small></div>
+  <button id="bios-forget" class="link" hidden>Forget saved BIOS</button>
   <p><small>CHD or CDI works best, because a GDI needs several track files.</small></p>
 </div>
 <div id="game" hidden></div>
@@ -106,27 +110,128 @@
     return new Blob([...local, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
   }
 
+  // ---- BIOS checks ----
+  // Expected sizes, and SHA1 of the common world-region dumps. Other genuine
+  // versions exist, so a hash mismatch is only a note. dc_flash.bin also holds
+  // console settings, so a personal dump often differs from the reference.
+  const BIOS = {
+    boot:  { label: 'dc_boot.bin',  size: 2 * 1024 * 1024, sha1: '8951d1bb219ab2ff8583033d2119c899cc81f18c' },
+    flash: { label: 'dc_flash.bin', size: 128 * 1024,      sha1: '94d44d7f9529ec1642ba3771ed3c5f756d5bc872' },
+  };
+
+  async function sha1Hex(bytes) {
+    if (!crypto.subtle) return null; // only in secure contexts (localhost / HTTPS)
+    const digest = await crypto.subtle.digest('SHA-1', bytes);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  // Returns { ok, level, text } where level is 'ok' | 'note' | 'error'.
+  async function checkBios(kind, bytes) {
+    const spec = BIOS[kind];
+    if (bytes.length !== spec.size) {
+      return { ok: false, level: 'error',
+        text: `${spec.label}: wrong size (${bytes.length.toLocaleString()} bytes, expected ${spec.size.toLocaleString()}). This isn't a Dreamcast ${kind === 'boot' ? 'boot ROM' : 'flash'} dump.` };
+    }
+    const hash = await sha1Hex(bytes);
+    if (hash === null) return { ok: true, level: 'note', text: `${spec.label}: size OK (checksum check needs localhost or HTTPS).` };
+    if (hash === spec.sha1) return { ok: true, level: 'ok', text: `${spec.label}: verified good dump.` };
+    return { ok: true, level: 'note',
+      text: kind === 'boot'
+        ? `${spec.label}: size OK, but not the common world BIOS. It may be a regional or older version; it should still work.`
+        : `${spec.label}: size OK. It differs from the reference, which is normal because the flash stores your console's settings.` };
+  }
+
+  // ---- Remember the BIOS in this browser (IndexedDB) ----
+  const DB_NAME = 'dreamcast-web', STORE = 'bios';
+  function openDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function dbRun(mode, fn) {
+    const db = await openDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, mode);
+        const req = fn(tx.objectStore(STORE));
+        tx.oncomplete = () => resolve(req && req.result);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  }
+  const saveBios = (boot, flash) => dbRun('readwrite', (s) => s.put({ boot, flash, savedAt: Date.now() }, 'current'));
+  const loadBios = () => dbRun('readonly', (s) => s.get('current'));
+  const forgetBios = () => dbRun('readwrite', (s) => s.delete('current'));
+
+  // ---- BIOS UI ----
   let userBiosUrl = null;
   const biosStatus = document.getElementById('bios-status');
+  const forgetButton = document.getElementById('bios-forget');
+
+  function showBiosStatus(lines) {
+    biosStatus.replaceChildren(...lines.map(({ level, text }) => {
+      const div = document.createElement('div');
+      div.className = level === 'error' ? 'warn' : level === 'ok' ? 'ok' : '';
+      div.textContent = text;
+      return div;
+    }));
+  }
+
+  // Checks both files; on success builds the zip URL. Returns true if usable.
+  async function useBios(boot, flash, sourceLine) {
+    const results = [await checkBios('boot', boot), await checkBios('flash', flash)];
+    showBiosStatus(sourceLine ? [sourceLine, ...results] : results);
+    if (!results.every((r) => r.ok)) return false;
+    if (userBiosUrl) URL.revokeObjectURL(userBiosUrl);
+    userBiosUrl = URL.createObjectURL(makeZip([
+      { name: 'dc/dc_boot.bin', data: boot },
+      { name: 'dc/dc_flash.bin', data: flash },
+    ]));
+    return true;
+  }
+
   document.getElementById('bios').addEventListener('change', async (event) => {
     const files = [...event.target.files];
-    const find = (n) => files.find((f) => f.name.toLowerCase() === n);
-    const boot = find('dc_boot.bin'), flash = find('dc_flash.bin');
-    if (!boot || !flash) {
-      userBiosUrl = null;
-      biosStatus.className = 'warn';
-      biosStatus.textContent = 'Select both files, named exactly dc_boot.bin and dc_flash.bin.';
+    const find = (...names) => files.find((f) => names.includes(f.name.toLowerCase()));
+    const bootFile = find('dc_boot.bin', 'dc_bios.bin'), flashFile = find('dc_flash.bin');
+    if (!bootFile || !flashFile) {
+      showBiosStatus([{ level: 'error', text: 'Select both files together: dc_boot.bin (or dc_bios.bin) and dc_flash.bin.' }]);
       return;
     }
-    const zip = makeZip([
-      { name: 'dc/dc_boot.bin', data: new Uint8Array(await boot.arrayBuffer()) },
-      { name: 'dc/dc_flash.bin', data: new Uint8Array(await flash.arrayBuffer()) },
-    ]);
-    if (userBiosUrl) URL.revokeObjectURL(userBiosUrl);
-    userBiosUrl = URL.createObjectURL(zip);
-    biosStatus.className = 'ok';
-    biosStatus.textContent = 'BIOS ready: dc_boot.bin and dc_flash.bin.';
+    const boot = new Uint8Array(await bootFile.arrayBuffer());
+    const flash = new Uint8Array(await flashFile.arrayBuffer());
+    if (!(await useBios(boot, flash))) return;
+    try {
+      await saveBios(boot, flash);
+      biosStatus.append(Object.assign(document.createElement('div'), { className: 'ok', textContent: 'Saved in this browser, so you won\'t need to pick it again.' }));
+      forgetButton.hidden = false;
+    } catch {
+      biosStatus.append(Object.assign(document.createElement('div'), { textContent: 'Couldn\'t save it in this browser (private mode?). You\'ll need to pick it again next time.' }));
+    }
   });
+
+  forgetButton.addEventListener('click', async () => {
+    try { await forgetBios(); } catch {}
+    if (userBiosUrl) URL.revokeObjectURL(userBiosUrl);
+    userBiosUrl = null;
+    forgetButton.hidden = true;
+    showBiosStatus([{ level: 'note', text: 'Saved BIOS removed from this browser. Flycast\'s built-in BIOS replacement will be used unless you pick files again.' }]);
+  });
+
+  // Load a previously saved BIOS on startup.
+  (async () => {
+    try {
+      const saved = await loadBios();
+      if (!saved) return;
+      const ok = await useBios(saved.boot, saved.flash, { level: 'ok', text: 'Using the BIOS saved in this browser.' });
+      forgetButton.hidden = false;
+      if (!ok) { await forgetBios(); forgetButton.hidden = true; }
+    } catch { /* storage unavailable: nothing saved */ }
+  })();
 
   // A BIOS zip placed on the server by build.sh (local use only).
   async function serverBios() {

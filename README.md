@@ -7,6 +7,8 @@ Builds the [flycast-wasm](https://github.com/nasomers/flycast-wasm) core and run
 **https://iordbeerus.github.io/DreamCast-To-Webassembly/**
 
 Pick your BIOS files (optional) and a game file. Both stay on your device and are never uploaded.
+The page checks the BIOS files' sizes and checksums, and remembers them in your browser so you only pick them once
+("Forget saved BIOS" removes them). Use a BIOS dumped from your own Dreamcast; this repo doesn't include or download one.
 The first visit reloads once while a helper service worker turns on multi-threading.
 
 The site is rebuilt and deployed by GitHub Actions on every push to `main` (`.github/workflows/pages.yml`).
