@@ -3,311 +3,424 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
 <title>Dreamcast in your browser</title>
 <!-- On hosts that can't send COOP/COEP headers (GitHub Pages), this service worker adds them.
      It reloads the page once on the first visit. Under serve.py it does nothing. -->
 <script src="coi-serviceworker.js"></script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23dfe3e8' stroke='%2322293a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f2780c'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23dfe6f2' stroke='%237f8fb0' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f08a3c'/%3E%3C/svg%3E">
 <style>
   :root {
-    --shell-hi: #f6f7f9;
-    --shell: #e2e6eb;
-    --shell-lo: #c4cad3;
-    --ink: #1f2636;
-    --ink-soft: #4d5669;
-    --amber: #f2780c;
-    --amber-deep: #c65a00;
-    --lcd: #a7b78c;
-    --lcd-ink: #1f2b17;
-    --screen: #000;
-    --radius-panel: 28px;
-    --font: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --sky-top: #7aa0db;
+    --sky-mid: #a8c4ec;
+    --sky-low: #dbe7f7;
+    --bar: #ffffff;
+    --ink: #24324d;
+    --panel: rgba(24, 138, 146, .62);
+    --panel-line: rgba(255, 255, 255, .88);
+    --orange-a: #f8bb93; --orange-b: #ea8653;
+    --green-a: #a6ebbe;  --green-b: #45be7c;
+    --teal-a: #94e5f0;   --teal-b: #36aec4;
+    --pink-a: #f9bddb;   --pink-b: #e87db1;
+    --font: "Arial Rounded MT Bold", "Varela Round", ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --shell-hi: #3a3f48;
-      --shell: #2c3038;
-      --shell-lo: #1b1e23;
-      --ink: #eef0f4;
-      --ink-soft: #aab1bf;
-    }
-  }
-
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; min-height: 100%; }
+  html, body { margin: 0; height: 100%; }
   body {
     font-family: var(--font);
-    font-size: 16px;
-    line-height: 1.5;
     color: var(--ink);
-    background:
-      radial-gradient(120% 80% at 30% 0%, var(--shell-hi), transparent 60%),
-      var(--shell);
-    min-height: 100vh;
+    background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 48%, var(--sky-low) 100%);
+    overflow: hidden;
   }
   button { font: inherit; color: inherit; }
-  :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+  :focus { outline: none; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   input[type=file] { display: none; }
-  code { font-size: .875em; background: color-mix(in srgb, var(--shell-lo) 45%, transparent); padding: .1em .35em; border-radius: 5px; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; background: rgba(0,40,50,.35); padding: .15em .4em; border-radius: 6px; }
 
-  /* ---------- Start screen ---------- */
-  #home { max-width: 1080px; margin: 0 auto; padding: 28px 28px 40px; }
-  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
-  .top .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
-  .top .brand svg { width: 26px; height: 26px; }
-  .top a { margin-left: auto; color: var(--ink-soft); text-decoration: none; font-size: .9375rem; white-space: nowrap; }
+  /* ---------- Sky: drifting clouds and a slow ripple ring ---------- */
+  .sky { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+  .sky svg.clouds { position: absolute; top: -10%; left: 0; width: 160%; height: 120%; opacity: .9; animation: drift 140s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translateX(-35%); } }
+  .pool {
+    position: absolute; left: 50%; top: 64%;
+    width: 86vw; height: 26vw; max-height: 40vh;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(40, 84, 170, .28), rgba(40, 84, 170, .12) 60%, transparent);
+    filter: blur(6px);
+  }
+  .ring {
+    position: absolute; left: 50%; top: 64%;
+    width: 70vw; height: 18vw; max-height: 30vh;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, .7);
+    filter: blur(2.5px);
+    transform: translate(-50%, -50%) scale(.45);
+    opacity: 0;
+    animation: ripple 9s ease-out infinite;
+  }
+  .ring:nth-child(3) { animation-delay: 3s; }
+  .ring:nth-child(4) { animation-delay: 6s; }
+  @keyframes ripple {
+    0% { transform: translate(-50%, -50%) scale(.45); opacity: 0; }
+    20% { opacity: .85; }
+    100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0; }
+  }
+
+  /* ---------- System bar ---------- */
+  .sysbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 5;
+    height: 46px;
+    display: flex; align-items: center; gap: 14px;
+    padding: 0 22px;
+    background: linear-gradient(180deg, #fff, #eef3fb);
+    box-shadow: 0 2px 10px rgba(30, 60, 120, .18);
+    font-size: 17px;
+  }
+  .sysbar .name { font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sysbar .clock { margin-left: auto; font-variant-numeric: tabular-nums; letter-spacing: .03em; white-space: nowrap; }
+
+  /* ---------- Pills (candy labels and buttons) ---------- */
+  .pill {
+    --a: var(--orange-a); --b: var(--orange-b);
+    display: inline-block;
+    padding: 6px 22px 7px;
+    border: 2px solid rgba(255,255,255,.9);
+    border-radius: 999px;
+    background: linear-gradient(180deg, var(--a), var(--b));
+    color: #fff;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: .01em;
+    text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.55), 0 3px 8px rgba(20, 50, 110, .28);
+    white-space: nowrap;
+  }
+  .pill.green { --a: var(--green-a); --b: var(--green-b); }
+  .pill.teal  { --a: var(--teal-a);  --b: var(--teal-b); }
+  .pill.pink  { --a: var(--pink-a);  --b: var(--pink-b); }
+  button.pill { cursor: pointer; }
+  button.pill:hover, button.pill:focus-visible { filter: brightness(1.06) saturate(1.1); }
+
+  /* ---------- Screens ---------- */
+  .screen { position: fixed; inset: 46px 0 0 0; display: grid; place-items: center; padding: 20px; }
+
+  /* Main menu: 2x2 grid of toy-like icons */
+  .tiles {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(8px, 3vh, 40px) clamp(40px, 12vw, 200px);
+    margin-top: -2vh;
+  }
+  .tile {
+    position: relative;
+    display: grid; justify-items: center;
+    width: clamp(150px, 22vw, 230px);
+    padding: 0; border: 0; background: none; cursor: pointer;
+  }
+  .tile:focus-visible { outline: none; }
+  .tile svg { width: 78%; height: auto; filter: drop-shadow(0 8px 8px rgba(30, 60, 120, .25)); transform-origin: 50% 85%; }
+  .tile .pill { margin-top: -8px; transform: translateX(18%); transition: transform .15s ease; }
+  .tile.selected .pill { transform: translateX(18%) scale(1.1); box-shadow: inset 0 2px 0 rgba(255,255,255,.6), 0 0 0 4px rgba(255,255,255,.55), 0 4px 14px rgba(20,50,110,.35); }
+  .tile.selected svg { animation: dance .9s ease-in-out infinite; }
+  @keyframes dance {
+    0%, 100% { transform: rotate(0) translateY(0); }
+    25% { transform: rotate(-7deg) translateY(-6px); }
+    50% { transform: rotate(0) translateY(0); }
+    75% { transform: rotate(7deg) translateY(-6px); }
+  }
+  .menu-hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 6px 16px; border-radius: 999px; background: rgba(255,255,255,.72); color: var(--ink); font-size: 15px; text-align: center; box-shadow: 0 2px 8px rgba(30,60,120,.15); }
+  .menu-hint.warn { bottom: 58px; background: rgba(255,244,214,.9); }
   .touch-only { display: none; }
   @media (hover: none) { .touch-only { display: inline; } .pointer-only { display: none; } }
-  .top a:hover { color: var(--ink); text-decoration: underline; }
 
-  .console {
-    display: grid;
-    grid-template-columns: minmax(280px, 1.05fr) 1fr;
-    gap: 48px;
-    align-items: center;
-    padding: 44px;
-    border-radius: var(--radius-panel);
-    background: linear-gradient(160deg, var(--shell-hi), var(--shell) 55%, color-mix(in srgb, var(--shell) 80%, var(--shell-lo)));
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,.7),
-      inset 0 -2px 0 rgba(0,0,0,.06),
-      0 30px 60px -30px rgba(20,28,45,.45);
+  /* Sub-screens: translucent teal panels with white outlines */
+  .panel {
+    width: min(820px, 100%);
+    max-height: calc(100vh - 90px);
+    overflow: auto;
+    padding: 26px 28px 22px;
+    border: 3px solid var(--panel-line);
+    border-radius: 26px;
+    background: var(--panel);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 40, 50, .55);
+    box-shadow: 0 10px 30px rgba(20, 60, 110, .3);
+  }
+  .panel h2 { margin: 0 0 16px; display: flex; align-items: center; gap: 12px; font-size: 22px; }
+  .panel h2 svg { width: 44px; height: 44px; }
+  .panel p { margin: 0 0 12px; line-height: 1.5; font-size: 16px; }
+  .panel .foot { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
+  .back { --a: #ffffff; --b: #d7e4f2; color: var(--ink); text-shadow: none; }
+  .inner {
+    border: 2px solid rgba(255,255,255,.7);
+    border-radius: 16px;
+    background: rgba(0, 60, 70, .22);
+    padding: 16px 18px;
   }
 
-  /* The round disc well: the one bold thing on the page. */
-  .well {
-    --size: min(440px, 100%);
-    position: relative;
-    width: var(--size);
-    aspect-ratio: 1;
-    justify-self: center;
-    border: 0;
-    padding: 0;
+  /* File screen: memory card slot on the left, details on the right */
+  .file-grid { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: start; }
+  .slot-card {
+    display: grid; justify-items: center; gap: 10px;
+    padding: 14px 10px 12px;
+    border: 2px solid rgba(255,255,255,.85);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #ffe29a, #f6b94f);
+    color: var(--ink); text-shadow: none;
+  }
+  .slot-card svg { width: 96px; height: 96px; }
+  .slot-card .chip { font-size: 15px; font-weight: 700; background: #fff; border-radius: 999px; padding: 2px 12px; }
+  .lcd-frame { display: inline-block; padding: 8px; border-radius: 12px; background: #26303a; box-shadow: inset 0 2px 6px rgba(0,0,0,.6); line-height: 0; margin-bottom: 14px; }
+  .lcd-frame canvas { border-radius: 4px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 10px; }
+  #bios-status div { margin: 3px 0; font-size: 15px; }
+  #bios-status .ok { color: #d9ffe6; }
+  #bios-status .warn { color: #fff0b8; }
+
+  /* Settings rows */
+  .rows { display: grid; gap: 10px; }
+  .row { display: flex; align-items: center; gap: 14px; justify-content: space-between; }
+  .row .label strong { display: block; font-size: 17px; }
+  .row .label small { font-size: 14px; opacity: .9; }
+
+  /* Help list */
+  .help { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  .help li { line-height: 1.5; }
+  .help a { color: #fff; }
+
+  /* ---------- Boot intro ---------- */
+  #boot {
+    position: fixed; inset: 0; z-index: 50;
+    display: grid; place-items: center;
+    background: #fff;
+    transition: opacity .5s ease;
+  }
+  #boot.done { opacity: 0; pointer-events: none; }
+  .boot-stage { position: relative; width: 220px; height: 220px; }
+  .orbit { position: absolute; inset: 0; animation: orbit 1.3s cubic-bezier(.5,0,.3,1) forwards; }
+  .orb {
+    position: absolute; left: 50%; top: 8px;
+    width: 22px; height: 22px; margin-left: -11px;
     border-radius: 50%;
-    cursor: pointer;
-    background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--shell-lo) 55%, var(--shell)), var(--shell-lo) 70%);
-    box-shadow:
-      inset 0 14px 28px rgba(0,0,0,.22),
-      inset 0 -6px 12px rgba(255,255,255,.55),
-      0 0 0 10px color-mix(in srgb, var(--shell-hi) 70%, transparent),
-      0 0 0 11px rgba(0,0,0,.08);
-    transition: box-shadow .25s ease;
+    background: radial-gradient(circle at 35% 30%, #e6efff, #6f95ef 45%, #2a52c4);
+    box-shadow: 0 0 18px rgba(60, 110, 230, .55);
+    animation: settle .7s 1.2s ease-out forwards;
   }
-  .well .disc {
-    position: absolute; inset: 9%;
+  @keyframes orbit { from { transform: rotate(-270deg); } to { transform: rotate(0); } }
+  @keyframes settle { to { top: 99px; transform: scale(1.5); } }
+  .halo {
+    position: absolute; left: 50%; top: 50%;
+    width: 60px; height: 60px; margin: -30px 0 0 -30px;
     border-radius: 50%;
-    background:
-      radial-gradient(circle, var(--shell-lo) 0 9%, rgba(255,255,255,.85) 9.5% 11%, transparent 11.5% 20%, rgba(255,255,255,.35) 20.5% 21%, transparent 21.5%),
-      conic-gradient(from 210deg, #cfd6e2, #f4f6fa, #c9e1ea, #f1e7f2, #f8f2df, #d4dce8, #f4f6fa, #cfd6e2);
-    box-shadow: 0 8px 18px rgba(0,0,0,.22), inset 0 0 0 1px rgba(0,0,0,.08);
-    opacity: .9;
-    transition: transform .6s ease, opacity .25s ease;
+    border: 2px solid rgba(80, 130, 230, .5);
+    opacity: 0;
+    animation: halo 1.4s 1.6s ease-out forwards;
   }
-  .well .label {
-    position: absolute; left: 50%; bottom: 13%;
-    transform: translateX(-50%);
-    width: 74%;
-    padding: 12px 16px;
-    border-radius: 14px;
-    background: color-mix(in srgb, var(--shell-hi) 94%, transparent);
-    box-shadow: 0 6px 16px rgba(0,0,0,.18);
-    text-align: center;
-    line-height: 1.35;
-  }
-  .well .label strong { display: block; font-size: 1.125rem; }
-  .well .label span { font-size: .875rem; color: var(--ink-soft); }
-  .well:hover, .well.dragging {
-    box-shadow:
-      inset 0 14px 28px rgba(0,0,0,.22),
-      inset 0 -6px 12px rgba(255,255,255,.55),
-      0 0 0 10px color-mix(in srgb, var(--amber) 55%, transparent),
-      0 0 0 11px var(--amber-deep);
-  }
-  .well.dragging .disc, .well.spinning .disc { animation: spin 2.4s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  .side h1 { font-size: clamp(2rem, 3.6vw, 2.875rem); line-height: 1.08; letter-spacing: -0.025em; font-weight: 800; margin: 0 0 14px; max-width: 15ch; text-wrap: balance; }
-  .side .lede { margin: 0 0 28px; color: var(--ink-soft); max-width: 42ch; }
-
-  /* Dot-matrix status readout */
-  .readout { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
-  .lcd-frame {
-    padding: 10px;
-    border-radius: 12px;
-    background: #161b26;
-    box-shadow: inset 0 2px 6px rgba(0,0,0,.6), 0 1px 0 color-mix(in srgb, var(--shell-hi) 80%, transparent);
-    line-height: 0;
-  }
-  .lcd-frame canvas { border-radius: 4px; display: block; }
-  .led { display: grid; justify-items: center; gap: 6px; font-size: .75rem; color: var(--ink-soft); }
-  .led i {
-    width: 12px; height: 12px; border-radius: 50%;
-    background: var(--amber);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber) 25%, transparent), 0 0 12px var(--amber);
-  }
-  .led.busy i { animation: blink 1s steps(2, start) infinite; }
-  @keyframes blink { 50% { opacity: .25; } }
-
-  /* BIOS slot: a recessed card slot, not another floating card */
-  .slot {
-    display: flex; align-items: center; gap: 14px;
-    width: 100%;
-    padding: 14px 16px;
-    border: 0;
-    border-radius: 14px;
-    text-align: left;
-    cursor: pointer;
-    background: color-mix(in srgb, var(--shell-lo) 35%, var(--shell));
-    box-shadow: inset 0 3px 8px rgba(0,0,0,.14), inset 0 -1px 0 rgba(255,255,255,.6);
-  }
-  .slot:hover { background: color-mix(in srgb, var(--shell-lo) 50%, var(--shell)); }
-  .slot svg { width: 34px; height: 34px; flex: none; color: var(--ink); }
-  .slot strong { display: block; }
-  .slot small { color: var(--ink-soft); font-size: .875rem; }
-  #bios-status { margin: 10px 2px 0; font-size: .875rem; color: var(--ink-soft); }
-  #bios-status:empty { margin: 0; }
-  #bios-status div { margin: 2px 0; }
-  #bios-status .ok { color: color-mix(in srgb, #2e7d32 85%, var(--ink)); }
-  #bios-status .warn { color: var(--amber-deep); }
-  button.link { background: none; border: 0; padding: 0; margin-top: 4px; color: var(--ink-soft); cursor: pointer; font-size: .875rem; text-decoration: underline; }
-  button.link:hover { color: var(--ink); }
-  .fine { margin: 24px 0 0; font-size: .875rem; color: var(--ink-soft); max-width: 52ch; }
-  #isolation { text-align: center; color: var(--amber-deep); font-size: .875rem; margin: 18px 0 0; }
+  .halo + .halo { animation-delay: 1.9s; }
+  @keyframes halo { 0% { opacity: .9; transform: scale(.4); } 100% { opacity: 0; transform: scale(3.4); } }
+  .boot-caption { position: absolute; left: 0; right: 0; top: 170px; text-align: center; color: #8a96ab; font-size: 18px; letter-spacing: .04em; opacity: 0; animation: fadein .6s 1.9s ease forwards; }
+  @keyframes fadein { to { opacity: 1; } }
 
   /* ---------- Player ---------- */
-  #player { min-height: 100vh; display: flex; flex-direction: column; padding: 16px 20px 20px; gap: 14px; }
-  .player-bar { display: flex; align-items: center; gap: 14px; max-width: 1180px; width: 100%; margin: 0 auto; }
-  .player-bar .lcd-frame { padding: 7px; }
-  .eject {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 9px 14px 9px 11px;
-    border: 0; border-radius: 999px; cursor: pointer;
-    background: var(--shell-hi);
-    box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 2px 6px rgba(0,0,0,.18);
-    font-weight: 600;
-  }
-  .eject svg { width: 20px; height: 20px; }
-  .eject:hover { background: var(--amber); color: #fff; }
-  .eject.confirm { background: var(--amber); color: #fff; }
-  .player-bar .hint { margin-left: auto; color: var(--ink-soft); font-size: .875rem; }
+  #player { position: fixed; inset: 46px 0 0 0; display: grid; place-items: center; padding: 14px; }
   .bezel {
-    flex: 1;
-    display: grid; place-items: center;
-    width: 100%; max-width: 1180px; margin: 0 auto;
-    padding: 18px;
-    border-radius: var(--radius-panel);
-    background: linear-gradient(180deg, #232938, #07090d);
-    box-shadow: inset 0 2px 0 rgba(255,255,255,.08), 0 30px 60px -30px rgba(20,28,45,.6);
+    padding: 14px;
+    border-radius: 24px;
+    border: 3px solid rgba(255,255,255,.85);
+    background: linear-gradient(180deg, #263248, #0b0f17);
+    box-shadow: 0 16px 40px rgba(20, 50, 110, .4);
   }
   #game {
-    width: min(100%, calc((100vh - 140px) * 4 / 3));
+    width: min(calc(100vw - 70px), calc((100vh - 120px) * 4 / 3));
     aspect-ratio: 4 / 3;
     border-radius: 10px;
     overflow: hidden;
-    background: var(--screen);
+    background: #000;
   }
+  .eject { padding: 4px 16px 5px; font-size: 16px; display: inline-flex; align-items: center; gap: 7px; }
+  .eject svg { width: 16px; height: 16px; }
 
-  /* ---------- EmulatorJS toolbar theme (ids raise specificity over its CSS) ---------- */
-  #game .ejs_big_screen .ejs_menu_bar {
-    padding: 22px 12px 12px;
-    background: linear-gradient(rgba(5,7,10,0), rgba(5,7,10,.82));
-    gap: 2px;
-  }
-  #game .ejs_big_screen .ejs_menu_button { padding: 9px; border-radius: 10px; }
+  /* EmulatorJS toolbar theme (ids raise specificity over its CSS) */
+  #game .ejs_big_screen .ejs_menu_bar { padding: 22px 12px 12px; background: linear-gradient(rgba(5,7,10,0), rgba(5,7,10,.82)); gap: 2px; }
+  #game .ejs_big_screen .ejs_menu_button { padding: 9px; border-radius: 12px; }
   #game .ejs_big_screen .ejs_menu_button:hover { background: rgba(var(--ejs-primary-color), 1); }
   #game .ejs_menu_bar svg { width: 20px; height: 20px; }
   #game .ejs_big_screen .ejs_menu_text {
-    background: var(--lcd); color: var(--lcd-ink);
+    background: linear-gradient(180deg, var(--teal-a), var(--teal-b)); color: #fff;
     font-family: var(--font); font-weight: 700; font-size: 13px;
-    border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,.35);
+    border: 2px solid #fff; border-radius: 999px; text-shadow: 0 1px 2px rgba(0,0,0,.35);
   }
-  #game .ejs_big_screen .ejs_menu_text::before { border-top-color: var(--lcd); }
+  #game .ejs_big_screen .ejs_menu_text::before { display: none; }
 
   /* ---------- Small screens ---------- */
-  @media (max-width: 820px) {
-    #home { padding: 18px 16px 28px; }
-    .console { grid-template-columns: 1fr; gap: 28px; padding: 24px 18px 28px; }
-    .well { --size: min(360px, 100%); }
-    .side h1 { max-width: none; }
-    .player-bar .hint { display: none; }
-    .wide-only { display: none; }
-    .top .brand { font-size: .9375rem; }
-    #player { padding: 10px; }
-    .bezel { padding: 8px; border-radius: 18px; }
+  @media (max-width: 640px) {
+    .sysbar { font-size: 15px; padding: 0 14px; }
+    .tiles { gap: 18px 18px; }
+    .tile { width: 42vw; }
+    .tile .pill { font-size: 16px; padding: 5px 16px 6px; transform: none; }
+    .tile.selected .pill { transform: scale(1.08); }
+    .file-grid { grid-template-columns: 1fr; }
+    .slot-card { grid-auto-flow: column; justify-content: start; align-items: center; }
+    .slot-card svg { width: 64px; height: 64px; }
+    .row { flex-direction: column; align-items: flex-start; }
+    .panel { padding: 20px 16px 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .well.dragging .disc, .well.spinning .disc, .led.busy i { animation: none; }
-    * { transition: none !important; }
+    .sky svg.clouds, .ring, .tile.selected svg { animation: none; }
+    .ring { opacity: .4; transform: translate(-50%, -50%) scale(.9); }
   }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <radialGradient id="dc-disc" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#dde5f2"/><stop offset=".8" stop-color="#b5c2da"/><stop offset="1" stop-color="#93a3c0"/></radialGradient>
+  <linearGradient id="dc-sheen" x1="0" y1="0" x2="1" y2="1"><stop offset=".2" stop-color="#9fd7ff" stop-opacity="0"/><stop offset=".4" stop-color="#b6f0d6" stop-opacity=".55"/><stop offset=".52" stop-color="#fff1a6" stop-opacity=".65"/><stop offset=".64" stop-color="#ffc1e4" stop-opacity=".55"/><stop offset=".82" stop-color="#9fd7ff" stop-opacity="0"/></linearGradient>
+  <radialGradient id="dc-hub" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffd2a8"/><stop offset="1" stop-color="#e5762f"/></radialGradient>
+  <linearGradient id="dc-shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d3dbe8"/></linearGradient>
+  <linearGradient id="dc-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a3"/><stop offset="1" stop-color="#e0a93a"/></linearGradient>
+  <linearGradient id="dc-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ff0f7"/><stop offset="1" stop-color="#25a4bb"/></linearGradient>
+  <radialGradient id="dc-red" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#ffa08f"/><stop offset=".55" stop-color="#ef4f3e"/><stop offset="1" stop-color="#c22e24"/></radialGradient>
+  <radialGradient id="dc-bell" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#fff2b0"/><stop offset="1" stop-color="#f0b72e"/></radialGradient>
+</defs></svg>
 
-<main id="home">
-  <header class="top">
-    <span class="brand">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.5"/></g><circle cx="12" cy="12" r="1" fill="var(--amber)"/></svg>
-      Dreamcast in your browser
-    </span>
-    <a href="https://github.com/IordBeerus/DreamCast-To-Webassembly"><span class="wide-only">Source on </span>GitHub</a>
-  </header>
+<div class="sky" aria-hidden="true">
+  <svg class="clouds" viewBox="0 0 1600 900" preserveAspectRatio="none">
+    <filter id="cloud-noise" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.0032 0.0085" numOctaves="5" seed="7"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.1 0 0 0 -0.78"/>
+    </filter>
+    <rect width="1600" height="900" filter="url(#cloud-noise)"/>
+  </svg>
+  <div class="pool"></div>
+  <div class="ring"></div>
+  <div class="ring"></div>
+  <div class="ring"></div>
+</div>
 
-  <section class="console" aria-label="Disc player">
-    <button id="well" class="well" type="button" aria-describedby="well-help">
-      <span class="disc" aria-hidden="true"></span>
-      <span class="label">
-        <strong>Insert a disc</strong>
-        <span id="well-help"><span class="pointer-only">Drop a .chd or .cdi file here, or click to choose one</span><span class="touch-only">Tap to choose a .chd or .cdi file</span></span>
-      </span>
-    </button>
-    <input type="file" id="file" accept=".chd,.cdi,.gdi,.cue,.iso,.elf,.bin,.zip,.7z">
+<header class="sysbar">
+  <button id="eject" class="pill eject" type="button" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l7 8H5z"/><path d="M5 18h14"/></g></svg>
+    <span id="eject-label">Eject</span>
+  </button>
+  <span class="name" id="sysname">Dreamcast in your browser</span>
+  <span class="clock" id="clock" aria-label="Current date and time"></span>
+</header>
 
-    <div class="side">
-      <h1>Play your Dreamcast discs in this tab.</h1>
-      <p class="lede">Flycast, compiled to WebAssembly. Your discs and BIOS stay on this device and are never uploaded.</p>
+<!-- Main menu -->
+<main id="menu" class="screen" aria-label="Main menu">
+  <ul class="tiles" role="menu">
+    <li role="none">
+      <button class="tile" role="menuitem" data-action="play" aria-label="Play: choose a disc">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><circle cx="60" cy="58" r="46" fill="url(#dc-disc)" stroke="#7f8fb0" stroke-width="2"/><circle cx="60" cy="58" r="46" fill="url(#dc-sheen)"/><circle cx="60" cy="58" r="17" fill="#f6f8fc" stroke="#a2aec6" stroke-width="2"/><circle cx="60" cy="58" r="8" fill="url(#dc-hub)"/><path d="M27 40a37 37 0 0 1 30-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/></svg>
+        <span class="pill">Play</span>
+      </button>
+    </li>
+    <li role="none">
+      <button class="tile" role="menuitem" data-action="file" aria-label="File: BIOS files">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><path d="M32 10h44l18 18v68a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10V20a10 10 0 0 1 10-10z" fill="url(#dc-shell)" stroke="#8592ab" stroke-width="2.5"/><rect x="34" y="26" width="46" height="34" rx="5" fill="#a7b78c" stroke="#56664a" stroke-width="2.5"/><path d="M44 38h6v6h-6zM56 38h6v6h-6zM68 38h4v6h-4zM44 48h28v4H44z" fill="#2f3b25" opacity=".75"/><g fill="url(#dc-gold)" stroke="#a7791f" stroke-width="1.2"><rect x="33" y="78" width="7" height="16" rx="1.5"/><rect x="44" y="78" width="7" height="16" rx="1.5"/><rect x="55" y="78" width="7" height="16" rx="1.5"/><rect x="66" y="78" width="7" height="16" rx="1.5"/><rect x="77" y="78" width="7" height="16" rx="1.5"/></g><path d="M30 18a6 6 0 0 1 6-4h30" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></svg>
+        <span class="pill green">File</span>
+      </button>
+    </li>
+    <li role="none">
+      <button class="tile" role="menuitem" data-action="help" aria-label="Help">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><path d="M24 28a16 16 0 0 1 16-16h40a16 16 0 0 1 16 16v32a16 16 0 0 1-16 16H62l-20 18V76h-2a16 16 0 0 1-16-16z" fill="url(#dc-teal)" stroke="#167f92" stroke-width="2.5" stroke-linejoin="round"/><path d="M48 36a12 12 0 1 1 18 10.4c-4 2.3-6 4.6-6 8.6" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><circle cx="60" cy="66" r="5" fill="#fff"/><path d="M34 24a10 10 0 0 1 8-5h22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/></svg>
+        <span class="pill teal">Help</span>
+      </button>
+    </li>
+    <li role="none">
+      <button class="tile" role="menuitem" data-action="settings" aria-label="Settings">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><path d="M36 96l-8 10M84 96l8 10" stroke="#a61f1a" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="24" r="13" fill="url(#dc-bell)" stroke="#c08a12" stroke-width="2"/><circle cx="88" cy="24" r="13" fill="url(#dc-bell)" stroke="#c08a12" stroke-width="2"/><circle cx="60" cy="64" r="40" fill="url(#dc-red)" stroke="#a61f1a" stroke-width="2.5"/><circle cx="60" cy="64" r="29" fill="#fff8ee" stroke="#e7c9b8" stroke-width="2"/><path d="M60 64V44M60 64l13 7" stroke="#3b2b2b" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="64" r="4" fill="#3b2b2b"/><path d="M34 46a30 30 0 0 1 18-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/></svg>
+        <span class="pill pink">Settings</span>
+      </button>
+    </li>
+  </ul>
+  <p class="menu-hint warn" id="isolation" hidden></p>
+  <p class="menu-hint"><span class="pointer-only">Choose Play, or drop a .chd or .cdi file anywhere. Arrow keys and a gamepad work too.</span><span class="touch-only">Tap Play to choose a .chd or .cdi file.</span></p>
+</main>
+<input type="file" id="file" accept=".chd,.cdi,.gdi,.cue,.iso,.elf,.bin,.zip,.7z">
 
-      <div class="readout">
+<!-- File: BIOS (memory card style) -->
+<section id="screen-file" class="screen" hidden aria-labelledby="file-title">
+  <div class="panel">
+    <h2 id="file-title"><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><path d="M32 10h44l18 18v68a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10V20a10 10 0 0 1 10-10z" fill="url(#dc-shell)" stroke="#8592ab" stroke-width="2.5"/><rect x="34" y="26" width="46" height="34" rx="5" fill="#a7b78c" stroke="#56664a" stroke-width="2.5"/><path d="M44 38h6v6h-6zM56 38h6v6h-6zM68 38h4v6h-4zM44 48h28v4H44z" fill="#2f3b25" opacity=".75"/><g fill="url(#dc-gold)" stroke="#a7791f" stroke-width="1.2"><rect x="33" y="78" width="7" height="16" rx="1.5"/><rect x="44" y="78" width="7" height="16" rx="1.5"/><rect x="55" y="78" width="7" height="16" rx="1.5"/><rect x="66" y="78" width="7" height="16" rx="1.5"/><rect x="77" y="78" width="7" height="16" rx="1.5"/></g><path d="M30 18a6 6 0 0 1 6-4h30" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></svg> BIOS files</h2>
+    <div class="file-grid">
+      <div class="slot-card">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><path d="M32 10h44l18 18v68a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10V20a10 10 0 0 1 10-10z" fill="url(#dc-shell)" stroke="#8592ab" stroke-width="2.5"/><rect x="34" y="26" width="46" height="34" rx="5" fill="#a7b78c" stroke="#56664a" stroke-width="2.5"/><path d="M44 38h6v6h-6zM56 38h6v6h-6zM68 38h4v6h-4zM44 48h28v4H44z" fill="#2f3b25" opacity=".75"/><g fill="url(#dc-gold)" stroke="#a7791f" stroke-width="1.2"><rect x="33" y="78" width="7" height="16" rx="1.5"/><rect x="44" y="78" width="7" height="16" rx="1.5"/><rect x="55" y="78" width="7" height="16" rx="1.5"/><rect x="66" y="78" width="7" height="16" rx="1.5"/><rect x="77" y="78" width="7" height="16" rx="1.5"/></g><path d="M30 18a6 6 0 0 1 6-4h30" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></svg>
+        <span class="chip">Slot A</span>
+      </div>
+      <div class="inner">
         <div class="lcd-frame"><canvas id="lcd" width="1" height="1" aria-hidden="true"></canvas></div>
         <span class="sr" id="lcd-text" aria-live="polite"></span>
-        <span class="led" id="led"><i></i>Power</span>
+        <p>Pick dc_boot.bin and dc_flash.bin dumped from your own Dreamcast. Without them, a built-in BIOS replacement is used, which doesn't work with every game.</p>
+        <div class="actions">
+          <button id="bios-pick" class="pill green" type="button">Choose BIOS files</button>
+          <button id="bios-forget" class="pill pink" type="button" hidden>Forget saved BIOS</button>
+        </div>
+        <input type="file" id="bios" accept=".bin" multiple>
+        <div id="bios-status"></div>
       </div>
-
-      <button id="bios-pick" class="slot" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></g></svg>
-        <span>
-          <strong>BIOS files</strong>
-          <small>Optional. Pick dc_boot.bin and dc_flash.bin dumped from your own console. Without them, a built-in replacement is used.</small>
-        </span>
-      </button>
-      <input type="file" id="bios" accept=".bin" multiple>
-      <div id="bios-status"></div>
-      <button id="bios-forget" class="link" type="button" hidden>Forget saved BIOS</button>
-
-      <p class="fine">Play from one .chd or .cdi file. A GDI dump has several track files, so convert it first: <code>chdman createcd -i game.gdi -o game.chd</code></p>
     </div>
-  </section>
-  <p id="isolation" hidden></p>
-</main>
+    <div class="foot"><button class="pill back" type="button" data-back>Back</button></div>
+  </div>
+</section>
 
+<!-- Settings -->
+<section id="screen-settings" class="screen" hidden aria-labelledby="settings-title">
+  <div class="panel">
+    <h2 id="settings-title"><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><path d="M36 96l-8 10M84 96l8 10" stroke="#a61f1a" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="24" r="13" fill="url(#dc-bell)" stroke="#c08a12" stroke-width="2"/><circle cx="88" cy="24" r="13" fill="url(#dc-bell)" stroke="#c08a12" stroke-width="2"/><circle cx="60" cy="64" r="40" fill="url(#dc-red)" stroke="#a61f1a" stroke-width="2.5"/><circle cx="60" cy="64" r="29" fill="#fff8ee" stroke="#e7c9b8" stroke-width="2"/><path d="M60 64V44M60 64l13 7" stroke="#3b2b2b" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="64" r="4" fill="#3b2b2b"/><path d="M34 46a30 30 0 0 1 18-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/></svg> Settings</h2>
+    <div class="rows inner">
+      <div class="row">
+        <span class="label"><strong>Menu sounds</strong><small>Soft blips when you move and choose.</small></span>
+        <button id="opt-sounds" class="pill teal" type="button" aria-pressed="true">On</button>
+      </div>
+      <div class="row">
+        <span class="label"><strong>Start-up intro</strong><small>The short white intro when you open the page.</small></span>
+        <button id="opt-intro" class="pill teal" type="button" aria-pressed="true">On</button>
+      </div>
+      <div class="row">
+        <span class="label"><strong>Saved game settings</strong><small id="saved-count">Controls and options the emulator saved for each game.</small></span>
+        <button id="opt-reset" class="pill pink" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="foot"><button class="pill back" type="button" data-back>Back</button></div>
+  </div>
+</section>
+
+<!-- Help -->
+<section id="screen-help" class="screen" hidden aria-labelledby="help-title">
+  <div class="panel">
+    <h2 id="help-title"><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><path d="M24 28a16 16 0 0 1 16-16h40a16 16 0 0 1 16 16v32a16 16 0 0 1-16 16H62l-20 18V76h-2a16 16 0 0 1-16-16z" fill="url(#dc-teal)" stroke="#167f92" stroke-width="2.5" stroke-linejoin="round"/><path d="M48 36a12 12 0 1 1 18 10.4c-4 2.3-6 4.6-6 8.6" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><circle cx="60" cy="66" r="5" fill="#fff"/><path d="M34 24a10 10 0 0 1 8-5h22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/></svg> Help</h2>
+    <ul class="help inner">
+      <li>Play from one .chd or .cdi file. A GDI dump has several track files, so convert it first: <code>chdman createcd -i game.gdi -o game.chd</code></li>
+      <li>Your discs and BIOS stay on this device and are never uploaded.</li>
+      <li>In a game, move the pointer over the screen for the toolbar. Change buttons under Control Settings.</li>
+      <li>Menus: arrow keys or the d-pad to move, Enter or A to choose, Esc or B to go back.</li>
+      <li>Runs Flycast compiled to WebAssembly (flycast-wasm) with EmulatorJS. <a href="https://github.com/IordBeerus/DreamCast-To-Webassembly">Source on GitHub</a></li>
+    </ul>
+    <div class="foot"><button class="pill back" type="button" data-back>Back</button></div>
+  </div>
+</section>
+
+<!-- Player -->
 <section id="player" hidden aria-label="Game">
-  <header class="player-bar">
-    <button id="eject" class="eject" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l7 8H5z"/><path d="M5 18h14"/></g></svg>
-      <span id="eject-label">Eject</span>
-    </button>
-    <div class="lcd-frame"><canvas id="lcd-player" width="1" height="1" aria-hidden="true"></canvas></div>
-    <span class="hint">Move the pointer over the game for controls</span>
-  </header>
   <div class="bezel"><div id="game"></div></div>
 </section>
 
+<!-- Start-up intro (original animation; skipped with any key or click) -->
+<div id="boot" hidden aria-hidden="true">
+  <div class="boot-stage">
+    <div class="orbit"><div class="orb"></div></div>
+    <div class="halo"></div><div class="halo"></div>
+    <div class="boot-caption">Web Player</div>
+  </div>
+</div>
+
 <script>
-  /* =====================================================================
-     Dot-matrix LCD: a hand-made 5x7 font drawn on a canvas.
-     ===================================================================== */
   const GLYPHS = {
     'A': '01110 10001 10001 11111 10001 10001 10001', 'B': '11110 10001 10001 11110 10001 10001 11110',
     'C': '01110 10001 10000 10000 10000 10001 01110', 'D': '11110 10001 10001 10001 10001 10001 11110',
@@ -343,12 +456,9 @@
     return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
       .split('').map((c) => (GLYPH_BITS[c] ? c : '?')).join('');
   }
-
   class Lcd {
-    constructor(canvas, cols, rows, label) {
-      Object.assign(this, { canvas, cols, rows, label, lines: [] });
-      this.pitch = 3;
-      new ResizeObserver(() => this.draw()).observe(canvas.parentElement.parentElement);
+    constructor(canvas, cols, rows, label, pitch = 3) {
+      Object.assign(this, { canvas, cols, rows, label, pitch, lines: [] });
     }
     set(lines) {
       this.lines = lines.map((l) => {
@@ -360,8 +470,6 @@
     }
     draw() {
       const dotsW = this.cols * 6 + 1, dotsH = this.rows * 9;
-      const room = this.canvas.parentElement.parentElement.clientWidth - 60;
-      this.pitch = Math.max(2, Math.min(3, Math.floor(room / dotsW) || 3));
       const css = { w: dotsW * this.pitch, h: dotsH * this.pitch };
       const dpr = window.devicePixelRatio || 1;
       this.canvas.style.width = css.w + 'px';
@@ -370,20 +478,17 @@
       this.canvas.height = Math.round(css.h * dpr);
       const ctx = this.canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const style = getComputedStyle(document.documentElement);
-      ctx.fillStyle = style.getPropertyValue('--lcd').trim();
+      ctx.fillStyle = '#a7b78c';
       ctx.fillRect(0, 0, css.w, css.h);
-      const ink = style.getPropertyValue('--lcd-ink').trim();
       const dot = this.pitch * 0.82;
+      ctx.fillStyle = '#1f2b17';
       for (let r = 0; r < this.rows; r++) {
         const line = (this.lines[r] || '').padEnd(this.cols, ' ');
         for (let c = 0; c < this.cols; c++) {
           const bits = GLYPH_BITS[line[c]];
           for (let y = 0; y < 7; y++) {
             for (let x = 0; x < 5; x++) {
-              const on = bits[y][x] === '1';
-              ctx.globalAlpha = on ? 0.92 : 0.07;
-              ctx.fillStyle = ink;
+              ctx.globalAlpha = bits[y][x] === '1' ? 0.92 : 0.07;
               ctx.fillRect((1 + c * 6 + x) * this.pitch, (1 + r * 9 + y) * this.pitch, dot, dot);
             }
           }
@@ -393,12 +498,75 @@
     }
   }
 
-  const homeLcd = new Lcd(document.getElementById('lcd'), 16, 2, document.getElementById('lcd-text'));
-  const playerLcd = new Lcd(document.getElementById('lcd-player'), 20, 1, null);
-  const led = document.getElementById('led');
-  const status = { bios: 'BIOS  BUILT-IN', disc: 'DISC  INSERT' };
-  const showStatus = () => homeLcd.set([status.bios, status.disc]);
+  const biosLcd = new Lcd(document.getElementById('lcd'), 14, 2, document.getElementById('lcd-text'),
+    window.matchMedia('(max-width: 640px)').matches ? 2 : 3);
+  const status = { bios: 'BIOS BUILT-IN', note: 'SLOT A EMPTY' };
+  const showStatus = () => biosLcd.set([status.bios, status.note]);
   showStatus();
+
+  /* =====================================================================
+     Preferences (stored in this browser)
+     ===================================================================== */
+  const prefs = {
+    get(key, fallback) { try { const v = localStorage.getItem('dc-web-' + key); return v === null ? fallback : v === 'on'; } catch { return fallback; } },
+    set(key, on) { try { localStorage.setItem('dc-web-' + key, on ? 'on' : 'off'); } catch {} },
+  };
+
+  /* =====================================================================
+     Menu sounds: synthesized blips (no recorded audio)
+     ===================================================================== */
+  let audio = null;
+  function blip(kind) {
+    if (!prefs.get('sounds', true)) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const notes = { move: [[1046, 0, .05]], select: [[784, 0, .07], [1175, .07, .12]], back: [[880, 0, .06], [587, .06, .1]] }[kind];
+      for (const [freq, at, len] of notes) {
+        const t = audio.currentTime + at;
+        const osc = audio.createOscillator(), gain = audio.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.07, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(t); osc.stop(t + len + 0.02);
+      }
+    } catch { /* audio unavailable */ }
+  }
+
+  /* =====================================================================
+     Clock in the system bar
+     ===================================================================== */
+  const clock = document.getElementById('clock');
+  function tick() {
+    const now = new Date();
+    const date = now.toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' });
+    const time = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    clock.textContent = `${date}  ${time}`;
+  }
+  tick();
+  setInterval(tick, 10000);
+
+  /* =====================================================================
+     Start-up intro: once per visit, skippable
+     ===================================================================== */
+  const boot = document.getElementById('boot');
+  function endBoot() {
+    if (boot.hidden || boot.classList.contains('done')) return;
+    boot.classList.add('done');
+    try { sessionStorage.setItem('dc-web-intro', 'seen'); } catch {}
+    setTimeout(() => { boot.hidden = true; }, 520);
+    focusTile(selected);
+  }
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let seenIntro = false;
+  try { seenIntro = sessionStorage.getItem('dc-web-intro') === 'seen'; } catch {}
+  if (prefs.get('intro', true) && !seenIntro && !reduceMotion) {
+    boot.hidden = false;
+    setTimeout(endBoot, 3200);
+    boot.addEventListener('click', endBoot);
+  }
 
   if (!window.crossOriginIsolated) {
     const iso = document.getElementById('isolation');
@@ -407,9 +575,119 @@
   }
 
   /* =====================================================================
-     Icons: one original set, 24px grid, 2px rounded strokes.
-     EmulatorJS puts each icon inside its own <svg> and fills svg elements,
-     so the strokes live on a <g fill="none">.
+     Screens and navigation (mouse, keyboard, gamepad)
+     ===================================================================== */
+  const screens = { menu: 'menu', file: 'screen-file', settings: 'screen-settings', help: 'screen-help' };
+  let current = 'menu';
+  const tiles = [...document.querySelectorAll('.tile')];
+  let selected = 0;
+
+  function focusTile(i) {
+    selected = i;
+    tiles.forEach((t, k) => t.classList.toggle('selected', k === i));
+    if (current === 'menu' && document.getElementById('player').hidden) tiles[i].focus({ preventScroll: true });
+  }
+  tiles.forEach((tile, i) => {
+    tile.addEventListener('mouseenter', () => { if (selected !== i) { focusTile(i); blip('move'); } });
+    tile.addEventListener('focus', () => { if (selected !== i) { selected = i; tiles.forEach((t, k) => t.classList.toggle('selected', k === i)); } });
+    tile.addEventListener('click', () => { blip('select'); runAction(tile.dataset.action); });
+  });
+
+  function show(name) {
+    current = name;
+    for (const [key, id] of Object.entries(screens)) document.getElementById(id).hidden = key !== name;
+    if (name === 'menu') focusTile(selected);
+    else document.querySelector(`#${screens[name]} button`)?.focus({ preventScroll: true });
+    if (name === 'settings') refreshSettings();
+  }
+  function back() { if (current !== 'menu') { blip('back'); show('menu'); } }
+  document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', back));
+
+  function runAction(action) {
+    if (action === 'play') document.getElementById('file').click();
+    else show(action);
+  }
+
+  function moveSelection(dx, dy) {
+    if (current === 'menu') {
+      let col = selected % 2, row = Math.floor(selected / 2);
+      col = Math.min(1, Math.max(0, col + dx));
+      row = Math.min(1, Math.max(0, row + dy));
+      const next = row * 2 + col;
+      if (next !== selected) { focusTile(next); blip('move'); }
+      return;
+    }
+    // In panels: step through the buttons in order.
+    const items = [...document.querySelectorAll(`#${screens[current]} button, #${screens[current]} a`)].filter((el) => !el.hidden && el.offsetParent);
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    const step = dx + dy;
+    const next = items[(i + step + items.length) % items.length];
+    next.focus(); blip('move');
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!boot.hidden && !boot.classList.contains('done')) { endBoot(); e.preventDefault(); return; }
+    if (!document.getElementById('player').hidden) return; // the emulator owns the keyboard in a game
+    const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (moves[e.key]) { e.preventDefault(); moveSelection(...moves[e.key]); }
+    else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); back(); }
+  });
+
+  // Gamepad: d-pad or left stick to move, A to choose, B to go back (menus only).
+  const padState = { last: 0, buttons: [] };
+  function pollPads(ts) {
+    if (!document.getElementById('player').hidden) return; // stop once a game runs
+    const pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean);
+    if (pad) {
+      const pressed = (i) => !!pad.buttons[i]?.pressed;
+      const edge = (i) => pressed(i) && !padState.buttons[i];
+      let dx = 0, dy = 0;
+      if (pressed(14) || pad.axes[0] < -0.5) dx = -1;
+      if (pressed(15) || pad.axes[0] > 0.5) dx = 1;
+      if (pressed(12) || pad.axes[1] < -0.5) dy = -1;
+      if (pressed(13) || pad.axes[1] > 0.5) dy = 1;
+      if ((dx || dy) && ts - padState.last > 220) {
+        padState.last = ts;
+        if (!boot.hidden && !boot.classList.contains('done')) endBoot(); else moveSelection(dx, dy);
+      }
+      if (edge(0)) {
+        if (!boot.hidden && !boot.classList.contains('done')) endBoot();
+        else if (document.activeElement && document.activeElement !== document.body) document.activeElement.click();
+      }
+      if (edge(1)) back();
+      padState.buttons = pad.buttons.map((b) => b.pressed);
+    }
+    requestAnimationFrame(pollPads);
+  }
+  requestAnimationFrame(pollPads);
+
+  /* =====================================================================
+     Settings screen
+     ===================================================================== */
+  const savedGameKeys = () => { try { return Object.keys(localStorage).filter((k) => /^ejs-.*-settings$/.test(k)); } catch { return []; } };
+  function setToggle(button, on) { button.textContent = on ? 'On' : 'Off'; button.setAttribute('aria-pressed', String(on)); button.classList.toggle('teal', on); button.classList.toggle('back', !on); }
+  function refreshSettings() {
+    setToggle(document.getElementById('opt-sounds'), prefs.get('sounds', true));
+    setToggle(document.getElementById('opt-intro'), prefs.get('intro', true));
+    const n = savedGameKeys().length;
+    document.getElementById('saved-count').textContent = n
+      ? `Controls and options saved for ${n} game${n === 1 ? '' : 's'}. Reset if a game misbehaves.`
+      : 'No games have saved settings yet.';
+    document.getElementById('opt-reset').hidden = n === 0;
+  }
+  document.getElementById('opt-sounds').addEventListener('click', () => { prefs.set('sounds', !prefs.get('sounds', true)); refreshSettings(); blip('select'); });
+  document.getElementById('opt-intro').addEventListener('click', () => { prefs.set('intro', !prefs.get('intro', true)); refreshSettings(); blip('select'); });
+  document.getElementById('opt-reset').addEventListener('click', () => {
+    savedGameKeys().forEach((k) => localStorage.removeItem(k));
+    blip('back');
+    refreshSettings();
+    document.getElementById('saved-count').textContent = 'Saved game settings were reset.';
+    document.querySelector('#screen-settings [data-back]').focus();
+  });
+
+  /* =====================================================================
+     Icons for the emulator toolbar (original set, 24px grid, 2px strokes)
      ===================================================================== */
   const icon = (body) =>
     `<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
@@ -436,11 +714,11 @@
     cacheManager: false,
     screenRecord: false,
     netplay: false,
-    exitEmulation: false, // the Eject button above the screen saves and exits instead
+    exitEmulation: false, // the Eject button in the system bar saves and exits instead
   };
 
   /* =====================================================================
-     BIOS checks, zip and browser storage (unchanged behaviour)
+     BIOS checks, zip and browser storage
      ===================================================================== */
   const CRC_TABLE = (() => {
     const t = new Uint32Array(256);
@@ -555,7 +833,6 @@
   const saveBios = (boot, flash) => dbRun('readwrite', (s) => s.put({ boot, flash, savedAt: Date.now() }, 'current'));
   const loadBios = () => dbRun('readonly', (s) => s.get('current'));
   const forgetBios = () => dbRun('readwrite', (s) => s.delete('current'));
-
   /* ---------- BIOS UI ---------- */
   let userBiosUrl = null;
   const biosStatus = document.getElementById('bios-status');
@@ -577,7 +854,8 @@
     const results = [await checkBios('boot', boot), await checkBios('flash', flash)];
     showBiosStatus(sourceLine ? [sourceLine, ...results] : results);
     if (!results.every((r) => r.ok)) {
-      status.bios = 'BIOS  CHECK FILES';
+      status.bios = 'BIOS CHECK FILES';
+      status.note = 'SLOT A ERROR';
       showStatus();
       return false;
     }
@@ -586,12 +864,13 @@
       { name: 'dc/dc_boot.bin', data: boot },
       { name: 'dc/dc_flash.bin', data: flash },
     ]));
-    status.bios = results[0].verified ? 'BIOS  VERIFIED' : 'BIOS  YOURS';
+    status.bios = results[0].verified ? 'BIOS VERIFIED' : 'BIOS YOURS';
+    status.note = 'SLOT A READY';
     showStatus();
     return true;
   }
 
-  document.getElementById('bios-pick').addEventListener('click', () => document.getElementById('bios').click());
+  document.getElementById('bios-pick').addEventListener('click', () => { blip('select'); document.getElementById('bios').click(); });
   document.getElementById('bios').addEventListener('change', async (event) => {
     const files = [...event.target.files];
     const find = (...names) => files.find((f) => names.includes(f.name.toLowerCase()));
@@ -600,11 +879,11 @@
       showBiosStatus([{ level: 'error', text: 'Select both files together: dc_boot.bin (or dc_bios.bin) and dc_flash.bin.' }]);
       return;
     }
-    const boot = new Uint8Array(await bootFile.arrayBuffer());
-    const flash = new Uint8Array(await flashFile.arrayBuffer());
-    if (!(await useBios(boot, flash))) return;
+    const bootBytes = new Uint8Array(await bootFile.arrayBuffer());
+    const flashBytes = new Uint8Array(await flashFile.arrayBuffer());
+    if (!(await useBios(bootBytes, flashBytes))) return;
     try {
-      await saveBios(boot, flash);
+      await saveBios(bootBytes, flashBytes);
       addBiosLine('ok', 'Saved in this browser, so you won\'t need to pick it again.');
       forgetButton.hidden = false;
     } catch {
@@ -617,9 +896,12 @@
     if (userBiosUrl) URL.revokeObjectURL(userBiosUrl);
     userBiosUrl = null;
     forgetButton.hidden = true;
-    status.bios = 'BIOS  BUILT-IN';
+    status.bios = 'BIOS BUILT-IN';
+    status.note = 'SLOT A EMPTY';
     showStatus();
+    blip('back');
     showBiosStatus([{ level: 'note', text: 'Saved BIOS removed from this browser. The built-in replacement will be used unless you pick files again.' }]);
+    document.getElementById('bios-pick').focus();
   });
 
   (async () => {
@@ -639,23 +921,15 @@
   }
 
   /* =====================================================================
-     Disc well: click, drag and drop, then start the emulator
+     Starting a game: Play tile or drag and drop
      ===================================================================== */
-  const well = document.getElementById('well');
   const fileInput = document.getElementById('file');
-  well.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', (e) => { if (e.target.files[0]) startGame(e.target.files[0]); });
-
-  let dragDepth = 0;
-  window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; well.classList.add('dragging'); });
-  window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; well.classList.remove('dragging'); } });
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => {
     e.preventDefault();
-    dragDepth = 0;
-    well.classList.remove('dragging');
     const file = e.dataTransfer?.files?.[0];
-    if (file && !document.getElementById('home').hidden) startGame(file);
+    if (file && document.getElementById('player').hidden) startGame(file);
   });
 
   // flycast-wasm's tuned options for this build (config/dreamcast-core-options.json).
@@ -698,21 +972,19 @@
       }
     } catch { /* storage unavailable: nothing saved to correct */ }
   }
-
   let started = false;
   async function startGame(file) {
     if (started) return;
     started = true;
+    blip('select');
     const title = file.name.replace(/\.[^.]+$/, '');
-    well.classList.add('spinning');
-    led.classList.add('busy');
-    status.disc = 'DISC  LOADING';
-    showStatus();
     const biosUrl = userBiosUrl || await serverBios();
 
-    document.getElementById('home').hidden = true;
+    for (const id of Object.values(screens)) document.getElementById(id).hidden = true;
+    document.querySelector('.sky').style.opacity = '.55';
     document.getElementById('player').hidden = false;
-    playerLcd.set([title]);
+    document.getElementById('eject').hidden = false;
+    document.getElementById('sysname').textContent = title;
     document.title = `${title} - Dreamcast in your browser`;
 
     window.EJS_player = '#game';
@@ -722,7 +994,7 @@
     window.EJS_gameName = title;
     window.EJS_threads = window.crossOriginIsolated;
     window.EJS_startOnLoaded = true;
-    window.EJS_color = '#f2780c';
+    window.EJS_color = '#36aec4';
     window.EJS_backgroundColor = '#000000';
     window.EJS_Buttons = EJS_BUTTONS;
     window.EJS_DEBUG_XX = true; // load EmulatorJS from source; the git checkout has no minified files
@@ -750,15 +1022,15 @@
     document.body.appendChild(loader);
   }
 
-  /* ---------- Eject: save game data, then return to the start screen ---------- */
+  /* ---------- Eject: save game data, then return to the menu ---------- */
   const eject = document.getElementById('eject');
   const ejectLabel = document.getElementById('eject-label');
   let confirmTimer = null;
   eject.addEventListener('click', () => {
-    if (!eject.classList.contains('confirm')) {
-      eject.classList.add('confirm');
+    if (!eject.classList.contains('pink')) {
+      eject.classList.add('pink');
       ejectLabel.textContent = 'Click again to eject';
-      confirmTimer = setTimeout(() => { eject.classList.remove('confirm'); ejectLabel.textContent = 'Eject'; }, 3000);
+      confirmTimer = setTimeout(() => { eject.classList.remove('pink'); ejectLabel.textContent = 'Eject'; }, 3000);
       return;
     }
     clearTimeout(confirmTimer);
@@ -773,6 +1045,8 @@
       location.reload();
     }
   });
+
+  focusTile(0);
 </script>
 </body>
 </html>
