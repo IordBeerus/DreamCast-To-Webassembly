@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # to publish the single file to the offline-build branch
   pages: write
   id-token: write
 
@@ -39,6 +39,24 @@ jobs:
         run: |
           rm -rf site/bios   # never publish BIOS files
           touch site/.nojekyll
+
+      - name: Build the single-file version
+        run: python3 tools/make_single_file.py site site/dreamcast-offline.html
+
+      # Also keep the single file on its own branch, so it can be downloaded from
+      # GitHub directly. Force-pushed as one commit, so the branch doesn't grow.
+      - name: Publish the single file to the offline-build branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/offline-build
+          cp site/dreamcast-offline.html /tmp/offline-build/
+          cd /tmp/offline-build
+          git init -q -b offline-build
+          git add dreamcast-offline.html
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Single-file build of ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" offline-build
 
       - uses: actions/upload-pages-artifact@v3
         with:

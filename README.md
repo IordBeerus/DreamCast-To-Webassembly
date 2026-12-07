@@ -16,6 +16,16 @@ One-time setup for the repo owner: **Settings → Pages → Build and deployment
 
 Source code: this repo, [flycast-wasm](https://github.com/nasomers/flycast-wasm) and [Flycast](https://github.com/flyinghead/flycast) (GPLv2), [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) (GPLv3), [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) v0.1.7 (MIT, bundled in `vendor/`).
 
+## Single-file version (Chromebooks, offline)
+
+**https://iordbeerus.github.io/DreamCast-To-Webassembly/dreamcast-offline.html** (about 7 MB),
+also on the [`offline-build`](https://github.com/IordBeerus/DreamCast-To-Webassembly/tree/offline-build) branch.
+
+Download it, then open it from your Downloads folder in Chrome. Everything (emulator,
+core, menus) is inside that one file, so it needs no web server and no internet.
+Games and BIOS files are still picked from your device, the same as on the website.
+It's rebuilt by `tools/make_single_file.py` on every push to `main`.
+
 ## Run it locally on Windows
 
 1. Install WSL2 once, from PowerShell as admin: `wsl --install`, then reboot and finish the Ubuntu setup.

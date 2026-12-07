@@ -194,6 +194,7 @@
   .help { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
   .help li { line-height: 1.5; }
   .help a { color: #fff; }
+  .offline .online-only { display: none; }
 
   /* ---------- Boot intro ---------- */
   #boot {
@@ -341,7 +342,6 @@
       </button>
     </li>
   </ul>
-  <p class="menu-hint warn" id="isolation" hidden></p>
   <p class="menu-hint msg" id="disc-msg" role="status" aria-live="polite" hidden></p>
   <p class="menu-hint"><span class="pointer-only">Choose Play, or drop a disc anywhere: a .chd or .cdi file, or a .gdi with its track files. Arrow keys and a gamepad work too.</span><span class="touch-only">Tap Play to choose a .chd or .cdi file, or a .gdi with its track files.</span></p>
 </main>
@@ -416,6 +416,7 @@
       <li>In a game, move the pointer over the screen for the toolbar. Change buttons under Control Settings.</li>
       <li>Menus: arrow keys or the d-pad to move, Enter or A to choose, Esc or B to go back.</li>
       <li>If a game stutters, set Performance to Smooth in Settings. On a Chromebook it also helps to plug in the charger (Chromebooks slow down on battery), close other tabs, and play in fullscreen. CHD files use much less memory than GDI sets.</li>
+      <li class="online-only">For a Chromebook or offline play, <a href="dreamcast-offline.html" download>download the single-file version</a> (about 7 MB). Open it from your Downloads folder in Chrome: it needs no internet.</li>
       <li>Runs Flycast compiled to WebAssembly (flycast-wasm) with EmulatorJS. <a href="https://github.com/IordBeerus/DreamCast-To-Webassembly">Source on GitHub</a></li>
     </ul>
     <div class="foot"><button class="pill back" type="button" data-back>Back</button></div>
@@ -584,11 +585,6 @@
     boot.addEventListener('click', endBoot);
   }
 
-  if (!window.crossOriginIsolated) {
-    const iso = document.getElementById('isolation');
-    iso.hidden = false;
-    iso.textContent = 'Multi-threading is off. If this stays after a reload, your browser blocked the helper service worker.';
-  }
 
   /* =====================================================================
      Screens and navigation (mouse, keyboard, gamepad)
@@ -1199,6 +1195,10 @@
     document.getElementById('sysname').textContent = title;
     document.title = `${title} - Dreamcast in your browser`;
 
+    // The single-file build embeds EmulatorJS and the core; serve them from memory.
+    const offline = window.__dcOffline ? window.__dcOffline.build() : null;
+    if (offline) window.EJS_paths = offline.paths;
+
     window.EJS_player = '#game';
     window.EJS_core = 'flycast';
     window.EJS_pathToData = 'data/';
@@ -1235,7 +1235,7 @@
     swapMenuIcon.observe(document.getElementById('game'), { childList: true, subtree: true });
 
     const loader = document.createElement('script');
-    loader.src = 'data/loader.js';
+    loader.src = offline ? offline.loader : 'data/loader.js';
     document.body.appendChild(loader);
   }
 
