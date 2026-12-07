@@ -165,6 +165,49 @@
     padding: 16px 18px;
   }
 
+
+  /* Library: GDEMU-style list on the left, cover and disc facts on the right */
+  .lib { width: min(1120px, 100%); display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); gap: 18px; align-items: start; }
+  .lib .panel { width: auto; max-height: calc(100vh - 86px); }
+  .lib-list { display: flex; flex-direction: column; min-height: 0; }
+  .lib-tools { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+  .lib-empty { font-size: 16px; line-height: 1.5; }
+  .lib-items { list-style: none; margin: 0; padding: 4px; overflow: auto; min-height: 0; flex: 1; border: 2px solid rgba(255,255,255,.7); border-radius: 16px; background: rgba(0, 60, 70, .22); }
+  .lib-items:empty { display: none; }
+  .lib-item { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 7px 12px; border: 0; border-radius: 10px; background: none; color: #fff; text-align: left; cursor: pointer; font-size: 17px; text-shadow: 0 1px 2px rgba(0,40,50,.55); }
+  .lib-item:hover { background: rgba(255,255,255,.12); }
+  .lib-item .num { font-variant-numeric: tabular-nums; opacity: .8; }
+  .lib-item .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-item .reg { font-size: 13px; opacity: .85; white-space: nowrap; }
+  .lib-item.selected { background: rgba(28, 86, 200, .62); box-shadow: inset 0 0 0 2px rgba(255,255,255,.85); }
+  .lib-item:focus-visible { outline: none; box-shadow: inset 0 0 0 3px #fff; }
+  .lib-info { display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  .cover { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; display: grid; place-items: center; border-radius: 18px; background: rgba(0, 50, 70, .3); box-shadow: inset 0 2px 8px rgba(0,0,0,.25); overflow: hidden; }
+  .cover img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+  .cover-fallback { position: absolute; inset: 0; display: grid; place-items: center; }
+  .cover-fallback svg { width: 82%; height: auto; }
+  .cover-fallback .disc-title { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); max-width: 86%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 14px; border-radius: 999px; background: rgba(255,255,255,.92); text-align: center; font-weight: 700; font-size: 16px; color: var(--ink); text-shadow: none; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  #info-title { margin: 4px 0 0; font-size: 20px; text-align: center; }
+  .facts { display: grid; gap: 4px; margin: 0; }
+  .facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 12px; border-radius: 7px; background: rgba(32, 98, 205, .5); font-size: 15px; }
+  .facts dt { font-weight: 700; }
+  .facts dd { margin: 0; text-align: right; }
+  .info-source { margin: 0; font-size: 13px; opacity: .9; }
+  .lib-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  /* Cover picker */
+  .picker { width: min(960px, 100%); }
+  .picker-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .picker-bar input { flex: 1 1 220px; min-width: 0; padding: 8px 14px; border: 2px solid rgba(255,255,255,.85); border-radius: 999px; background: rgba(255,255,255,.92); color: var(--ink); font: inherit; font-size: 16px; }
+  .picker-note { font-size: 14px; }
+  .picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .pick { display: grid; gap: 6px; padding: 8px; border: 2px solid rgba(255,255,255,.55); border-radius: 14px; background: rgba(0, 50, 70, .3); color: #fff; cursor: pointer; text-shadow: 0 1px 2px rgba(0,40,50,.55); }
+  .pick img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+  .pick small { font-size: 13px; line-height: 1.3; }
+  .pick:hover, .pick:focus-visible { border-color: #fff; outline: none; box-shadow: 0 0 0 3px rgba(255,255,255,.5); }
+  .pick.chosen { border-color: #fff; background: rgba(28, 86, 200, .55); }
+  .fs-only { display: none; }
+  .has-fs .fs-only { display: inline; }
+
   /* File screen: memory card slot on the left, details on the right */
   .file-grid { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: start; }
   .slot-card {
@@ -271,6 +314,10 @@
     .slot-card { grid-auto-flow: column; justify-content: start; align-items: center; }
     .slot-card svg { width: 64px; height: 64px; }
     .row { flex-direction: column; align-items: flex-start; }
+    .lib { grid-template-columns: 1fr; max-height: calc(100vh - 80px); overflow: auto; }
+    .lib .panel { max-height: none; }
+    .lib-items { max-height: 38vh; }
+    .cover { width: min(100%, 220px); }
     .panel { padding: 20px 16px 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -342,9 +389,9 @@
       </button>
     </li>
   </ul>
-  <p class="menu-hint msg" id="disc-msg" role="status" aria-live="polite" hidden></p>
-  <p class="menu-hint"><span class="pointer-only">Choose Play, or drop a disc anywhere: a .chd or .cdi file, or a .gdi with its track files. Arrow keys and a gamepad work too.</span><span class="touch-only">Tap Play to choose a .chd or .cdi file, or a .gdi with its track files.</span></p>
+  <p class="menu-hint"><span class="pointer-only">Choose Play for your games, or drop a disc anywhere. Arrow keys and a gamepad work too.</span><span class="touch-only">Tap Play to add your games.</span></p>
 </main>
+<p class="menu-hint msg" id="disc-msg" role="status" aria-live="polite" hidden></p>
 <input type="file" id="file" accept=".chd,.cdi,.gdi,.cue,.iso,.elf,.bin,.raw,.zip,.7z" multiple>
 
 <!-- File: BIOS (memory card style) -->
@@ -414,12 +461,68 @@
       <li>Play a .chd or .cdi file. For a GDI dump, choose the .gdi and all its track files together (Ctrl+A in the folder), or drop the whole folder. A GDI set is large, so converting it to one smaller CHD file loads faster and uses less memory: <code>chdman createcd -i game.gdi -o game.chd</code></li>
       <li>Your discs and BIOS stay on this device and are never uploaded.</li>
       <li>In a game, move the pointer over the screen for the toolbar. Change buttons under Control Settings.</li>
-      <li>Menus: arrow keys or the d-pad to move, Enter or A to choose, Esc or B to go back.</li>
+      <li>Menus: arrow keys or the d-pad to move, Enter or A to choose, Esc or B to go back. In the game list, Y opens the cover picker.</li>
+      <li>Play opens your games. Region, VGA, disc, date and version come from the disc's own header; for CHD files (compressed) they come from the file name. Covers come from libretro's free thumbnail collection, and you can pick another one or use your own picture.</li>
       <li>If a game stutters, set Performance to Smooth in Settings. On a Chromebook it also helps to plug in the charger (Chromebooks slow down on battery), close other tabs, and play in fullscreen. CHD files use much less memory than GDI sets.</li>
       <li class="online-only">For a Chromebook or offline play, <a href="dreamcast-offline.html" download>download the single-file version</a> (about 6 MB). Open it from your Downloads folder in Chrome: it needs no internet.</li>
       <li>Runs Flycast compiled to WebAssembly (flycast-wasm) with EmulatorJS. <a href="https://github.com/IordBeerus/DreamCast-To-Webassembly">Source on GitHub</a></li>
     </ul>
     <div class="foot"><button class="pill back" type="button" data-back>Back</button></div>
+  </div>
+</section>
+
+<!-- Library: games, disc information and covers -->
+<section id="screen-library" class="screen" hidden aria-labelledby="lib-title">
+  <div class="lib">
+    <div class="panel lib-list">
+      <h2 id="lib-title"><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><circle cx="60" cy="58" r="46" fill="url(#dc-disc)" stroke="#7f8fb0" stroke-width="2"/><circle cx="60" cy="58" r="46" fill="url(#dc-sheen)"/><circle cx="60" cy="58" r="17" fill="#f6f8fc" stroke="#a2aec6" stroke-width="2"/><circle cx="60" cy="58" r="8" fill="url(#dc-hub)"/><path d="M27 40a37 37 0 0 1 30-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/></svg> Games</h2>
+      <div class="lib-tools">
+        <button id="lib-folder" class="pill green" type="button">Open games folder</button>
+        <button id="lib-add" class="pill teal" type="button">Add games</button>
+        <button class="pill back" type="button" data-back>Back</button>
+      </div>
+      <p id="lib-empty" class="lib-empty">Add your Dreamcast games: .chd or .cdi files, or a .gdi together with its track files. <span class="fs-only">Open a games folder to keep your whole collection here between visits.</span> You can also drop files or folders anywhere on this page.</p>
+      <ol id="lib-items" class="lib-items" role="listbox" aria-label="Games"></ol>
+    </div>
+    <div class="panel lib-info" hidden aria-live="polite">
+      <div class="cover">
+        <img id="cover-img" alt="" crossorigin="anonymous" hidden>
+        <div id="cover-fallback" class="cover-fallback" hidden><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="5" fill="#1d3f7a" opacity=".2"/><circle cx="60" cy="58" r="46" fill="url(#dc-disc)" stroke="#7f8fb0" stroke-width="2"/><circle cx="60" cy="58" r="46" fill="url(#dc-sheen)"/><circle cx="60" cy="58" r="17" fill="#f6f8fc" stroke="#a2aec6" stroke-width="2"/><circle cx="60" cy="58" r="8" fill="url(#dc-hub)"/><path d="M27 40a37 37 0 0 1 30-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/></svg><span class="disc-title"></span></div>
+      </div>
+      <h3 id="info-title"></h3>
+      <dl class="facts">
+        <div id="info-region"><dt>Region</dt><dd></dd></div>
+        <div id="info-vga"><dt>VGA</dt><dd></dd></div>
+        <div id="info-disc"><dt>Disc</dt><dd></dd></div>
+        <div id="info-date"><dt>Date</dt><dd></dd></div>
+        <div id="info-version"><dt>Version</dt><dd></dd></div>
+        <div id="info-product"><dt>Product</dt><dd></dd></div>
+        <div id="info-maker"><dt>Maker</dt><dd></dd></div>
+        <div id="info-format"><dt>File</dt><dd></dd></div>
+      </dl>
+      <p id="info-source" class="info-source"></p>
+      <div class="lib-actions">
+        <button id="lib-play" class="pill" type="button">Play</button>
+        <button id="lib-cover" class="pill green" type="button">Cover</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Cover picker -->
+<section id="screen-cover" class="screen" hidden aria-labelledby="picker-title">
+  <div class="panel picker">
+    <h2 id="picker-title">Cover</h2>
+    <div class="picker-bar">
+      <input id="picker-search" type="search" placeholder="Search covers by game name" aria-label="Search covers by game name">
+      <button id="picker-own" class="pill green" type="button">Use my own picture</button>
+      <button id="picker-auto" class="pill teal" type="button">Automatic</button>
+      <button id="picker-none" class="pill pink" type="button">No cover</button>
+    </div>
+    <input type="file" id="picker-file" accept="image/*">
+    <p id="picker-note" class="picker-note"></p>
+    <div id="picker-grid" class="picker-grid"></div>
+    <div class="foot"><button id="picker-back" class="pill back" type="button">Back</button></div>
   </div>
 </section>
 
@@ -589,7 +692,8 @@
   /* =====================================================================
      Screens and navigation (mouse, keyboard, gamepad)
      ===================================================================== */
-  const screens = { menu: 'menu', file: 'screen-file', settings: 'screen-settings', help: 'screen-help' };
+  const screens = { menu: 'menu', file: 'screen-file', settings: 'screen-settings', help: 'screen-help', library: 'screen-library', cover: 'screen-cover' };
+  if (typeof window.showDirectoryPicker === 'function') document.documentElement.classList.add('has-fs');
   let current = 'menu';
   const tiles = [...document.querySelectorAll('.tile')];
   let selected = 0;
@@ -609,14 +713,19 @@
     current = name;
     for (const [key, id] of Object.entries(screens)) document.getElementById(id).hidden = key !== name;
     if (name === 'menu') focusTile(selected);
+    else if (name === 'library') { renderLibrary(true); restoreFolder(); }
+    else if (name === 'cover') { pickerSearch.value = ''; renderPicker(); document.getElementById('picker-back').focus({ preventScroll: true }); }
     else document.querySelector(`#${screens[name]} button`)?.focus({ preventScroll: true });
     if (name === 'settings') refreshSettings();
   }
-  function back() { if (current !== 'menu') { blip('back'); show('menu'); } }
+  function back() {
+    if (current === 'cover') { blip('back'); show('library'); }
+    else if (current !== 'menu') { blip('back'); show('menu'); }
+  }
   document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', back));
 
   function runAction(action) {
-    if (action === 'play') document.getElementById('file').click();
+    if (action === 'play') show('library');
     else show(action);
   }
 
@@ -628,6 +737,12 @@
       const next = row * 2 + col;
       if (next !== selected) { focusTile(next); blip('move'); }
       return;
+    }
+    if (current === 'library' && library.games.length) {
+      const inList = document.activeElement && document.activeElement.classList.contains('lib-item');
+      if (dy && inList) { selectGame(Math.min(library.games.length - 1, Math.max(0, library.selected + dy)), true); return; }
+      if (dx > 0 && inList) { document.getElementById('lib-play').focus(); blip('move'); return; }
+      if (dx < 0 && !inList && document.activeElement?.closest('.lib-info')) { selectGame(library.selected, false); blip('move'); return; }
     }
     // In panels: step through the buttons in order.
     const items = [...document.querySelectorAll(`#${screens[current]} button, #${screens[current]} a`)].filter((el) => !el.hidden && el.offsetParent);
@@ -641,6 +756,7 @@
   window.addEventListener('keydown', (e) => {
     if (!boot.hidden && !boot.classList.contains('done')) { endBoot(); e.preventDefault(); return; }
     if (!document.getElementById('player').hidden) return; // the emulator owns the keyboard in a game
+    if (e.target && e.target.tagName === 'INPUT') return; // typing in the cover search
     const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (moves[e.key]) { e.preventDefault(); moveSelection(...moves[e.key]); }
     else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); back(); }
@@ -668,6 +784,7 @@
         else if (document.activeElement && document.activeElement !== document.body) document.activeElement.click();
       }
       if (edge(1)) back();
+      if (edge(3) && current === 'library' && library.games.length) { blip('select'); show('cover'); } // Y: cover
       padState.buttons = pad.buttons.map((b) => b.pressed);
     }
     requestAnimationFrame(pollPads);
@@ -842,18 +959,22 @@
   const DB_NAME = 'dreamcast-web', STORE = 'bios';
   function openDb() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+      const req = indexedDB.open(DB_NAME, 2);
+      req.onupgradeneeded = () => {
+        for (const name of [STORE, 'library', 'covers']) {
+          if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
+        }
+      };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
   }
-  async function dbRun(mode, fn) {
+  async function dbRun(mode, fn, store = STORE) {
     const db = await openDb();
     try {
       return await new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE, mode);
-        const req = fn(tx.objectStore(STORE));
+        const tx = db.transaction(store, mode);
+        const req = fn(tx.objectStore(store));
         tx.oncomplete = () => resolve(req && req.result);
         tx.onerror = () => reject(tx.error);
         tx.onabort = () => reject(tx.error);
@@ -1075,32 +1196,594 @@
     }
   }
 
-  // Dropped folders: read their files (one level deep, which is how GDI sets are stored).
-  async function filesFromDrop(dataTransfer) {
+  // Dropped files and folders, kept in groups: every GDI set names its tracks track01.bin
+  // and so on, so each folder is grouped on its own (two levels deep).
+  async function dropGroups(dataTransfer) {
     const entries = [...(dataTransfer.items || [])].map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
-    if (!entries.some((e) => e.isDirectory)) return [...dataTransfer.files];
+    if (!entries.length) return [[...dataTransfer.files]];
     const fileOf = (entry) => new Promise((res, rej) => entry.file(res, rej));
-    const out = [];
-    for (const entry of entries) {
-      if (entry.isFile) { out.push(await fileOf(entry)); continue; }
-      const reader = entry.createReader();
+    const readDir = async (dir) => {
+      const reader = dir.createReader(), out = [];
       for (;;) {
         const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
-        if (!batch.length) break;
-        for (const child of batch) if (child.isFile) out.push(await fileOf(child));
+        if (!batch.length) return out;
+        out.push(...batch);
       }
+    };
+    const groups = [], top = [];
+    for (const entry of entries) {
+      if (entry.isFile) { top.push(await fileOf(entry)); continue; }
+      const files = [];
+      for (const child of await readDir(entry)) {
+        if (child.isFile) files.push(await fileOf(child));
+        else if (child.isDirectory) {
+          const inner = [];
+          for (const c of await readDir(child)) if (c.isFile) inner.push(await fileOf(c));
+          groups.push(inner);
+        }
+      }
+      groups.push(files);
     }
-    return out;
+    groups.push(top);
+    return groups.filter((g) => g.length);
+  }
+
+  async function addFileGroups(groups) {
+    const games = [];
+    for (const group of groups) games.push(...await gamesFromFiles(group, undefined));
+    if (!games.length) {
+      blip('back');
+      showDiscMessage('Those files don\'t include a Dreamcast disc. Add .chd or .cdi files, or a .gdi together with its track files.', true);
+      return;
+    }
+    showDiscMessage('');
+    addGames(games, true);
+    blip('select');
+    if (current === 'library') renderLibrary(true); else show('library');
   }
 
   const fileInput = document.getElementById('file');
-  fileInput.addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+  fileInput.addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) addFileGroups([files]); });
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', async (e) => {
     e.preventDefault();
     if (!document.getElementById('player').hidden) return;
-    handleFiles(await filesFromDrop(e.dataTransfer));
+    addFileGroups(await dropGroups(e.dataTransfer));
   });
+
+  /* =====================================================================
+     Disc information: the IP.BIN header every Dreamcast disc starts with,
+     and the file name (TOSEC, Redump and No-Intro styles) as a fallback.
+     ===================================================================== */
+  const AREAS = { J: 'Japan', U: 'USA', E: 'Europe' };
+  const AREA_LABELS = { Japan: 'Japan (NTSC-J)', USA: 'USA (NTSC-U)', Europe: 'Europe (PAL)', World: 'World' };
+
+  // IP.BIN layout: hardware id 0x00, device/disc 0x20, areas 0x30, peripherals 0x38,
+  // product 0x40, version 0x4A, release date 0x50, maker 0x70, title 0x80.
+  function parseIpBin(b) {
+    const ascii = (o, n) => String.fromCharCode(...b.subarray(o, o + n)).replace(/[\0-\x1f]/g, ' ').trim();
+    if (b.length < 256 || ascii(0, 16) !== 'SEGA SEGAKATANA') return null;
+    const device = ascii(0x20, 16), area = ascii(0x30, 8), date = ascii(0x50, 8);
+    const periph = parseInt(ascii(0x38, 8), 16);
+    return {
+      title: ascii(0x80, 128).replace(/\s+/g, ' '),
+      maker: ascii(0x70, 16).replace(/\s+/g, ' '),
+      product: ascii(0x40, 10),
+      version: ascii(0x4A, 6),
+      date: /^\d{8}$/.test(date) ? `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}` : '',
+      regions: [...new Set([...area].filter((c) => AREAS[c]).map((c) => AREAS[c]))],
+      vga: Number.isFinite(periph) ? !!(periph & 0x10) : null,
+      windowsCE: Number.isFinite(periph) ? !!(periph & 0x1) : false,
+      disc: (device.match(/GD-ROM\s*(\d+\/\d+)/i) || [])[1] || '',
+    };
+  }
+
+  // Search a disc image for the header (CDI and ISO keep it at no fixed place).
+  const IP_SIGNATURE = new TextEncoder().encode('SEGA SEGAKATANA ');
+  async function findIpBin(file, limit = 160 * 1024 * 1024) {
+    const chunk = 4 * 1024 * 1024;
+    const end = Math.min(file.size, limit);
+    for (let pos = 0; pos < end; pos += chunk) {
+      const buf = new Uint8Array(await file.slice(pos, pos + chunk + 256).arrayBuffer());
+      const last = Math.min(chunk, buf.length - 256);
+      for (let i = 0; i < last; i++) {
+        if (buf[i] !== 0x53) continue; // 'S'
+        let k = 1;
+        while (k < IP_SIGNATURE.length && buf[i + k] === IP_SIGNATURE[k]) k++;
+        if (k === IP_SIGNATURE.length) return parseIpBin(buf.subarray(i, i + 256));
+      }
+    }
+    return null;
+  }
+
+  // GDI: the header opens the high-density data track (LBA 45000), 16 bytes into
+  // the first sector when sectors are stored raw (2352 bytes).
+  async function gdiHeader(gdiFile, byName) {
+    const tracks = [];
+    for (const line of (await gdiFile.text()).split(/\r?\n/).slice(1)) {
+      const m = line.match(/^\s*\d+\s+(\d+)\s+(\d+)\s+(\d+)\s+(?:"([^"]+)"|(\S+))/);
+      if (m && m[2] === '4') tracks.push({ lba: +m[1], size: +m[3], name: baseOf(m[4] || m[5]) });
+    }
+    tracks.sort((a, b) => (b.lba === 45000) - (a.lba === 45000));
+    for (const t of tracks) {
+      const file = byName.get(t.name.toLowerCase());
+      if (!file) continue;
+      const offset = t.size === 2352 ? 16 : 0;
+      const info = parseIpBin(new Uint8Array(await file.slice(offset, offset + 256).arrayBuffer()))
+        || await findIpBin(file, 4 * 1024 * 1024);
+      if (info) return info;
+    }
+    return null;
+  }
+
+  const REGION_WORDS = {
+    usa: 'USA', us: 'USA', 'ntsc-u': 'USA', america: 'USA', canada: 'USA',
+    japan: 'Japan', jp: 'Japan', ja: 'Japan', 'ntsc-j': 'Japan', asia: 'Japan',
+    europe: 'Europe', eu: 'Europe', pal: 'Europe', uk: 'Europe', germany: 'Europe', de: 'Europe', france: 'Europe', fr: 'Europe', spain: 'Europe', italy: 'Europe',
+    world: 'World',
+  };
+  function parseFileName(fileName) {
+    const base = fileName.replace(/\.[^.]+$/, '');
+    const groups = [...base.matchAll(/[([]([^)\]]*)[)\]]/g)].map((m) => m[1].trim());
+    let title = base.replace(/\s*[([].*$/, '').replace(/_/g, ' ').trim();
+    const tosecVersion = title.match(/\s+v(\d+(?:\.\d+)+)$/i);
+    if (tosecVersion) title = title.slice(0, tosecVersion.index).trim();
+    const regions = new Set();
+    for (const g of groups) for (const part of g.split(/\s*[,-]\s*|\s+/)) {
+      const r = REGION_WORDS[part.toLowerCase()];
+      if (r) regions.add(r);
+    }
+    const yearIndex = groups.findIndex((g) => /^(19|20)\d\d(-\d\d){0,2}$/.test(g));
+    const next = yearIndex >= 0 ? groups[yearIndex + 1] : '';
+    const publisher = next && !REGION_WORDS[next.toLowerCase()] && !/^(NTSC|PAL)/i.test(next) ? next : '';
+    const disc = base.match(/\((?:Dis[ck]|GD)\s*(\d+)(?:\s*of\s*(\d+))?\)/i);
+    return {
+      title,
+      year: yearIndex >= 0 ? groups[yearIndex].slice(0, 4) : '',
+      version: tosecVersion ? tosecVersion[1] : ((base.match(/\((?:v|Rev\s*)(\d+(?:\.\d+)*)\)/i) || [])[1] || ''),
+      regions: [...regions],
+      publisher,
+      disc: disc ? (disc[2] ? `${disc[1]}/${disc[2]}` : disc[1]) : '',
+    };
+  }
+
+  // "SEGA GT" -> "Sega GT", "THE HOUSE OF THE DEAD 2" -> "The House of the Dead 2".
+  // Words without vowels or with digits stay in capitals (GT, NFL, NBA, 2K).
+  const SMALL_WORDS = new Set(['of', 'the', 'and', 'to', 'in', 'a', 'an', 'on', 'for', 'vs', 'vs.']);
+  const ACRONYMS = new Set(['NBA', 'NCAA', 'UFC', 'ESPN', 'WWE', 'MLB', 'NASCAR', 'SEGA', 'AI', 'GTA', 'TNN', 'DC', 'USA', 'II', 'III', 'IV']);
+  function niceTitle(s) {
+    return s.split(/(\s+|-|:)/).map((w, i) => {
+      if (!/[A-Za-z]/.test(w)) return w;
+      const lower = w.toLowerCase();
+      if (i > 0 && SMALL_WORDS.has(lower)) return lower;
+      if (ACRONYMS.has(w.toUpperCase().replace(/[^A-Z]/g, '')) && w.toUpperCase().replace(/[^A-Z]/g, '') !== 'SEGA') return w.toUpperCase();
+      if (/\d/.test(w) || !/[AEIOUYaeiouy]/.test(w)) return w.toUpperCase();
+      return lower[0].toUpperCase() + lower.slice(1);
+    }).join('');
+  }
+
+  /* =====================================================================
+     Library: game list, disc information and cover art
+     ===================================================================== */
+  const library = { games: [], selected: 0, folder: null, folderName: '' };
+  const libItems = document.getElementById('lib-items');
+  const fsAccess = typeof window.showDirectoryPicker === 'function';
+
+  // Group files into games: a .gdi or .cue with its tracks, or a single image.
+  async function gamesFromFiles(files, origin) {
+    const byName = new Map(files.map((f) => [baseOf(f.name).toLowerCase(), f]));
+    const used = new Set();
+    const games = [];
+    for (const list of files.filter((f) => ['gdi', 'cue'].includes(extOf(f.name)))) {
+      const tracks = listedTracks(await list.text(), extOf(list.name)).map((n) => byName.get(n.toLowerCase()) || n);
+      tracks.forEach((t) => { if (typeof t !== 'string') used.add(t); });
+      games.push(makeGame(list, [list, ...tracks.filter((t) => typeof t !== 'string')], tracks.filter((t) => typeof t === 'string'), byName, origin));
+      used.add(list);
+    }
+    for (const f of files) {
+      if (used.has(f) || !SINGLE_IMAGES.includes(extOf(f.name))) continue;
+      games.push(makeGame(f, [f], [], byName, origin));
+    }
+    return games;
+  }
+
+  function makeGame(main, files, missing, byName, origin) {
+    const fromName = parseFileName(main.name);
+    return {
+      key: baseOf(main.name).toLowerCase(),
+      main, files, missing, byName, origin,
+      fromName,
+      header: undefined, // undefined = not read yet, null = none found
+      format: extOf(main.name).toUpperCase(),
+      size: files.reduce((n, f) => n + f.size, 0),
+    };
+  }
+
+  const GENERIC_NAME = /^(disc|disk|game|image|gd|cd|track\s*\d*)\s*\d*$/i;
+  function gameTitle(g) {
+    if (g.header && g.header.title && (GENERIC_NAME.test(g.fromName.title) || !g.fromName.title)) return niceTitle(g.header.title);
+    return g.fromName.title || (g.header && niceTitle(g.header.title)) || baseOf(g.main.name);
+  }
+  const gameRegions = (g) => (g.header && g.header.regions.length ? g.header.regions : g.fromName.regions);
+
+  async function readHeader(g) {
+    if (g.header !== undefined) return g.header;
+    try {
+      if (g.format === 'GDI') g.header = await gdiHeader(g.main, g.byName);
+      else if (['CDI', 'ISO', 'ELF'].includes(g.format)) g.header = await findIpBin(g.main);
+      else g.header = null; // CHD and archives are compressed
+    } catch { g.header = null; }
+    return g.header;
+  }
+
+  function addGames(games, select = true) {
+    for (const g of games) {
+      const i = library.games.findIndex((x) => x.key === g.key);
+      if (i >= 0) library.games[i] = g; else library.games.push(g);
+    }
+    library.games.sort((a, b) => gameTitle(a).localeCompare(gameTitle(b)));
+    if (select && games.length) library.selected = library.games.findIndex((x) => x.key === games[0].key);
+  }
+
+  /* ---------- Games folder (Chrome and Chromebooks: remembered between visits) ---------- */
+  async function scanFolder(dir) {
+    const top = [], games = [];
+    for await (const [name, handle] of dir.entries()) {
+      if (handle.kind === 'file') top.push(await handle.getFile());
+      else if (handle.kind === 'directory') {
+        // GDI sets usually live in their own folder; every set names its tracks track01.bin etc.
+        const inner = [];
+        for await (const [, h] of handle.entries()) if (h.kind === 'file') inner.push(await h.getFile());
+        games.push(...await gamesFromFiles(inner, name));
+      }
+    }
+    games.push(...await gamesFromFiles(top, ''));
+    return games;
+  }
+
+  async function openFolder(dir, fromPicker) {
+    try {
+      const mode = { mode: 'read' };
+      if ((await dir.queryPermission(mode)) !== 'granted' && (await dir.requestPermission(mode)) !== 'granted') {
+        showDiscMessage(`Access to the "${dir.name}" folder wasn't allowed, so its games can't be listed.`, true);
+        return;
+      }
+      showDiscMessage(`Looking for games in "${dir.name}"...`);
+      library.games = library.games.filter((g) => g.origin === undefined);
+      const games = await scanFolder(dir);
+      addGames(games, false);
+      library.folder = dir; library.folderName = dir.name;
+      if (fromPicker) { try { await dbRun('readwrite', (s) => s.put(dir, 'folder'), 'library'); } catch {} }
+      showDiscMessage(games.length ? '' : `No Dreamcast games found in "${dir.name}". It looks for .chd, .cdi and .gdi files, and for .gdi sets in folders inside it.`, !games.length);
+      renderLibrary(true);
+    } catch (err) {
+      showDiscMessage(`Couldn't read the folder (${err.message}).`, true);
+    }
+  }
+
+  document.getElementById('lib-folder').hidden = !fsAccess;
+  document.getElementById('lib-folder').addEventListener('click', async () => {
+    blip('select');
+    try {
+      // A remembered folder that isn't open yet is reopened; otherwise pick a (new) folder.
+      const folderOpen = library.games.some((g) => g.origin !== undefined);
+      const dir = library.folder && !folderOpen ? library.folder : await window.showDirectoryPicker({ id: 'dc-games', mode: 'read' });
+      await openFolder(dir, true);
+    } catch { /* picker closed */ }
+  });
+  document.getElementById('lib-add').addEventListener('click', () => { blip('select'); document.getElementById('file').click(); });
+
+  // Restore the remembered folder when the library opens.
+  let folderRestored = false;
+  async function restoreFolder() {
+    if (folderRestored || !fsAccess) return;
+    folderRestored = true;
+    try {
+      const dir = await dbRun('readonly', (s) => s.get('folder'), 'library');
+      if (!dir) return;
+      library.folder = dir; library.folderName = dir.name;
+      if ((await dir.queryPermission({ mode: 'read' })) === 'granted') await openFolder(dir, false);
+      else renderLibrary(true);
+    } catch { /* nothing remembered */ }
+  }
+
+  /* ---------- Rendering ---------- */
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const formatSize = (bytes) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+  function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso + 'T12:00:00');
+    return isNaN(d) ? iso : d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  }
+
+  function renderLibrary(focusList) {
+    const folderButton = document.getElementById('lib-folder');
+    const folderOpen = library.games.some((g) => g.origin !== undefined);
+    folderButton.textContent = !library.folder ? 'Open games folder' : folderOpen ? 'Change folder' : `Open "${library.folderName}"`;
+
+    libItems.replaceChildren(...library.games.map((g, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lib-item' + (i === library.selected ? ' selected' : '');
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-selected', String(i === library.selected));
+      const regions = gameRegions(g);
+      b.innerHTML = `<span class="num">${pad2(i + 1)}</span><span class="t"></span><span class="reg"></span>`;
+      b.querySelector('.t').textContent = gameTitle(g);
+      b.querySelector('.reg').textContent = regions.length ? regions.map((r) => ({ USA: 'US', Japan: 'JP', Europe: 'EU', World: 'World' })[r]).join(' ') : '';
+      b.addEventListener('click', () => {
+        if (library.selected === i) { playSelected(); return; }
+        selectGame(i, true);
+      });
+      li.append(b);
+      return li;
+    }));
+    document.getElementById('lib-empty').hidden = library.games.length > 0;
+    document.querySelector('.lib-info').hidden = library.games.length === 0;
+    if (library.games.length) {
+      library.selected = Math.min(library.selected, library.games.length - 1);
+      renderInfo();
+      if (focusList) libItems.querySelectorAll('.lib-item')[library.selected]?.focus({ preventScroll: true });
+      libItems.querySelectorAll('.lib-item')[library.selected]?.scrollIntoView({ block: 'nearest' });
+    } else if (focusList) {
+      (fsAccess ? document.getElementById('lib-folder') : document.getElementById('lib-add')).focus({ preventScroll: true });
+    }
+  }
+
+  function selectGame(i, withSound) {
+    if (i < 0 || i >= library.games.length) return;
+    if (withSound && i !== library.selected) blip('move');
+    library.selected = i;
+    libItems.querySelectorAll('.lib-item').forEach((b, k) => {
+      b.classList.toggle('selected', k === i);
+      b.setAttribute('aria-selected', String(k === i));
+    });
+    const item = libItems.querySelectorAll('.lib-item')[i];
+    item?.focus({ preventScroll: true });
+    item?.scrollIntoView({ block: 'nearest' });
+    renderInfo();
+  }
+
+  let infoToken = 0;
+  async function renderInfo() {
+    const g = library.games[library.selected];
+    if (!g) return;
+    const token = ++infoToken;
+    fillInfo(g);
+    showCover(g);
+    if (g.header === undefined) {
+      document.getElementById('info-source').textContent = 'Reading the disc...';
+      await readHeader(g);
+      if (token !== infoToken) return;
+      fillInfo(g);
+      showCover(g);
+      // the header can give a better title (e.g. for disc.gdi): refresh the list entry
+      const item = libItems.querySelectorAll('.lib-item')[library.selected];
+      if (item) {
+        item.querySelector('.t').textContent = gameTitle(g);
+        item.querySelector('.reg').textContent = gameRegions(g).map((r) => ({ USA: 'US', Japan: 'JP', Europe: 'EU', World: 'World' })[r]).join(' ');
+      }
+    }
+  }
+
+  function fillInfo(g) {
+    const h = g.header || null, n = g.fromName;
+    document.getElementById('info-title').textContent = gameTitle(g);
+    const rows = {
+      region: gameRegions(g).map((r) => AREA_LABELS[r] || r).join(', '),
+      vga: h && h.vga !== null ? (h.vga ? 'Yes' : 'No') : '',
+      disc: (h && h.disc) || n.disc,
+      date: h && h.date ? formatDate(h.date) : n.year,
+      version: (h && h.version) || (n.version ? `V${n.version}` : ''),
+      product: h ? h.product : '',
+      maker: h ? niceTitle(h.maker) : n.publisher,
+      format: `${g.format}${g.files.length > 1 ? `, ${g.files.length} files` : ''}, ${formatSize(g.size)}`,
+    };
+    for (const [k, v] of Object.entries(rows)) {
+      const row = document.getElementById('info-' + k);
+      row.querySelector('dd').textContent = v || '—';
+      row.hidden = !v && !['region', 'date', 'version'].includes(k);
+    }
+    const missing = g.missing.length ? ` ${g.missing.length} track file${g.missing.length === 1 ? ' is' : 's are'} missing: choose the whole folder.` : '';
+    document.getElementById('info-source').textContent = g.header === undefined ? 'Reading the disc...'
+      : (h ? 'From the disc header.' : g.format === 'CHD' ? 'From the file name (CHD files are compressed, so the disc header can\'t be read).' : 'From the file name.') + missing;
+  }
+
+  function playSelected() {
+    const g = library.games[library.selected];
+    if (!g) return;
+    blip('select');
+    handleFiles(g.files);
+  }
+  document.getElementById('lib-play').addEventListener('click', playSelected);
+  document.getElementById('lib-cover').addEventListener('click', () => { blip('select'); show('cover'); });
+
+  /* =====================================================================
+     Cover art: libretro's free thumbnail collection (the one RetroArch uses),
+     your own picture, or none. Choices are saved per game in this browser.
+     ===================================================================== */
+  const THUMBS_REPO = 'libretro-thumbnails/Sega_-_Dreamcast';
+  const THUMB_DIRS = { box: 'Named_Boxarts', title: 'Named_Titles', snap: 'Named_Snaps' };
+  const THUMB_LABELS = { box: 'Box art', title: 'Title screen', snap: 'In game' };
+  const thumbUrl = (type, name) => `https://raw.githubusercontent.com/${THUMBS_REPO}/master/${THUMB_DIRS[type]}/${encodeURIComponent(name)}.png`;
+
+  let thumbNames = null, thumbFailed = false;
+  async function loadThumbNames() {
+    if (thumbNames || thumbFailed) return thumbNames;
+    try {
+      const cached = JSON.parse(localStorage.getItem('dc-web-thumbs') || 'null');
+      if (cached && Date.now() - cached.at < 7 * 864e5 && Array.isArray(cached.names)) return (thumbNames = cached.names);
+    } catch {}
+    try {
+      const list = await (await fetch(`https://api.github.com/repos/${THUMBS_REPO}/contents/`)).json();
+      const dir = list.find((e) => e.name === THUMB_DIRS.box);
+      const tree = await (await fetch(`https://api.github.com/repos/${THUMBS_REPO}/git/trees/${dir.sha}`)).json();
+      thumbNames = tree.tree.map((e) => e.path.replace(/\.png$/i, ''));
+      try { localStorage.setItem('dc-web-thumbs', JSON.stringify({ at: Date.now(), names: thumbNames })); } catch {}
+    } catch { thumbFailed = true; } // offline: covers fall back to a drawn disc
+    return thumbNames;
+  }
+
+  const normTitle = (s) => s.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/&/g, ' and ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function coverCandidates(g, names, query) {
+    const wanted = query ? [normTitle(query)] : [...new Set([gameTitle(g), g.fromName.title, g.header && g.header.title].filter(Boolean).map(normTitle))];
+    const prefer = new Set(gameRegions(g));
+    const scored = [];
+    for (const name of names) {
+      const n = normTitle(name);
+      let score = 0;
+      for (const w of wanted) {
+        if (!w) continue;
+        if (n === w) { score = 100; break; }
+        if (query && n.includes(w)) score = Math.max(score, 70);
+        const a = new Set(w.split(' ')), b = new Set(n.split(' '));
+        const shared = [...a].filter((x) => b.has(x)).length;
+        score = Math.max(score, Math.round((shared / (a.size + b.size - shared)) * 80));
+      }
+      if (score < (query ? 30 : 45)) continue;
+      const region = (name.match(/\((USA|Japan|Europe|World)\b/) || [])[1];
+      if (region && prefer.has(region)) score += 8;
+      if (/\((Taikenban|Demo|Sample|Beta|Proto|Trial)/i.test(name)) score -= 15;
+      scored.push({ name, score });
+    }
+    return scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, 8).map((s) => s.name);
+  }
+
+  // Saved choices: { kind: 'thumb', type, name } | { kind: 'own', dataUrl } | { kind: 'none' }
+  const coverChoices = new Map();
+  async function savedCover(g) {
+    if (coverChoices.has(g.key)) return coverChoices.get(g.key);
+    let choice = null;
+    try { choice = (await dbRun('readonly', (s) => s.get(g.key), 'covers')) || null; } catch {}
+    coverChoices.set(g.key, choice);
+    return choice;
+  }
+  async function saveCover(g, choice) {
+    coverChoices.set(g.key, choice);
+    try { await dbRun('readwrite', (s) => (choice ? s.put(choice, g.key) : s.delete(g.key)), 'covers'); } catch {}
+  }
+
+  const coverImg = document.getElementById('cover-img');
+  const coverFallback = document.getElementById('cover-fallback');
+  let coverToken = 0;
+  async function showCover(g) {
+    const token = ++coverToken;
+    const fallback = () => {
+      if (token !== coverToken) return;
+      coverImg.hidden = true;
+      coverFallback.hidden = false;
+      coverFallback.querySelector('.disc-title').textContent = gameTitle(g);
+    };
+    const choice = await savedCover(g);
+    let url = null;
+    if (choice && choice.kind === 'own') url = choice.dataUrl;
+    else if (choice && choice.kind === 'thumb') url = thumbUrl(choice.type, choice.name);
+    else if (!choice || choice.kind !== 'none') {
+      const names = await loadThumbNames();
+      const best = names && coverCandidates(g, names)[0];
+      if (best) url = thumbUrl('box', best);
+    }
+    if (token !== coverToken) return;
+    if (!url) { fallback(); return; }
+    coverImg.onload = () => { if (token === coverToken) { coverImg.hidden = false; coverFallback.hidden = true; } };
+    coverImg.onerror = fallback;
+    coverImg.alt = `Cover of ${gameTitle(g)}`;
+    coverImg.src = url;
+  }
+
+  /* ---------- Cover picker ---------- */
+  const pickerGrid = document.getElementById('picker-grid');
+  const pickerSearch = document.getElementById('picker-search');
+  function pickTile(label, url, onChoose, chosen) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pick' + (chosen ? ' chosen' : '');
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.crossOrigin = 'anonymous';
+    img.onerror = () => b.remove(); // that picture doesn't exist for this game
+    img.src = url;
+    const cap = document.createElement('small');
+    cap.textContent = label;
+    b.append(img, cap);
+    b.addEventListener('click', onChoose);
+    return b;
+  }
+
+  async function renderPicker(query) {
+    const g = library.games[library.selected];
+    if (!g) { show('library'); return; }
+    document.getElementById('picker-title').textContent = `Cover for ${gameTitle(g)}`;
+    const note = document.getElementById('picker-note');
+    pickerGrid.replaceChildren();
+    const names = await loadThumbNames();
+    if (!names) {
+      note.textContent = 'Covers come from the internet, and they can\'t be reached right now. You can still use your own picture.';
+      return;
+    }
+    const choice = await savedCover(g);
+    const candidates = coverCandidates(g, names, query);
+    note.textContent = candidates.length
+      ? 'Pick a cover. Pictures come from libretro\'s free thumbnail collection.'
+      : `No covers matched${query ? ` "${query}"` : ''}. Try searching for the game's name.`;
+    const choose = (type, name) => async () => { blip('select'); await saveCover(g, { kind: 'thumb', type, name }); show('library'); };
+    const tiles = [];
+    // Box art for every match, then title screens and in-game shots for the closest two.
+    for (const name of candidates) {
+      const region = (name.match(/\(([^)]*)\)/) || [])[1] || '';
+      tiles.push(pickTile(`${THUMB_LABELS.box}${region ? ` (${region})` : ''}`, thumbUrl('box', name), choose('box', name),
+        choice && choice.kind === 'thumb' && choice.type === 'box' && choice.name === name));
+    }
+    for (const name of candidates.slice(0, 2)) for (const type of ['title', 'snap']) {
+      const region = (name.match(/\(([^)]*)\)/) || [])[1] || '';
+      tiles.push(pickTile(`${THUMB_LABELS[type]}${region ? ` (${region})` : ''}`, thumbUrl(type, name), choose(type, name),
+        choice && choice.kind === 'thumb' && choice.type === type && choice.name === name));
+    }
+    pickerGrid.replaceChildren(...tiles);
+  }
+
+  let searchTimer = null;
+  pickerSearch.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => renderPicker(pickerSearch.value.trim()), 250);
+  });
+  pickerSearch.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); show('library'); } });
+
+  document.getElementById('picker-own').addEventListener('click', () => { blip('select'); document.getElementById('picker-file').click(); });
+  document.getElementById('picker-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    const g = library.games[library.selected];
+    if (!file || !g) return;
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      await saveCover(g, { kind: 'own', dataUrl: canvas.toDataURL('image/jpeg', 0.86) });
+      blip('select');
+      show('library');
+    } catch {
+      document.getElementById('picker-note').textContent = 'That file couldn\'t be opened as a picture. Try a .jpg or .png.';
+    }
+  });
+  document.getElementById('picker-none').addEventListener('click', async () => {
+    const g = library.games[library.selected];
+    if (g) await saveCover(g, { kind: 'none' });
+    blip('back');
+    show('library');
+  });
+  document.getElementById('picker-auto').addEventListener('click', async () => {
+    const g = library.games[library.selected];
+    if (g) await saveCover(g, null);
+    blip('back');
+    show('library');
+  });
+  document.getElementById('picker-back').addEventListener('click', () => { blip('back'); show('library'); });
 
   // Base options, based on flycast-wasm's tuned set (config/dreamcast-core-options.json)
   // but with values Flycast accepts: three of theirs were invalid and silently fell
