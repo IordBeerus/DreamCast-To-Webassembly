@@ -1,19 +1,28 @@
-"""Patch EmulatorJS so BIOS archives keep their folders when extracted.
+"""Patch EmulatorJS (v4.2.3) for the Flycast core.
 
-EmulatorJS flattens every file it extracts from a BIOS archive into one folder,
-so dc/dc_boot.bin becomes /dc_boot.bin. Flycast reads its BIOS from
-<system folder>/dc/, so a real BIOS would never be found. This keeps the folder
-structure for BIOS archives only; games and other cores are unaffected.
+1. BIOS folders: EmulatorJS flattens every file it extracts from a BIOS
+   archive into one folder, so dc/dc_boot.bin becomes /dc_boot.bin. Flycast
+   reads its BIOS from <system folder>/dc/, so a real BIOS would never be
+   found. Keep the folder structure for BIOS archives only.
+
+2. First-run options: when a game has no saved settings yet, getCoreSettings()
+   returns nothing and ignores EJS_defaultOptions, so the core starts with its
+   own defaults. Flycast reads some options only at startup (threaded rendering,
+   HLE BIOS), and with those wrong the game loads to a black screen. Fall back
+   to the default options instead.
 
 Usage: python3 patch_emulatorjs.py path/to/data/src/emulator.js
 Fails loudly if the expected code isn't found, e.g. after an EmulatorJS update.
 """
 import sys
 
-ORIGINAL = """                    if (k.endsWith("/")) continue;
-                    this.gameManager.FS.writeFile(coreFilePath + k.split("/").pop(), data[k]);"""
-
-PATCHED = """                    if (k.endsWith("/")) continue;
+PATCHES = [
+    (
+        "BIOS folders",
+        "flycast-web patch: keep folders in BIOS archives",
+        """                    if (k.endsWith("/")) continue;
+                    this.gameManager.FS.writeFile(coreFilePath + k.split("/").pop(), data[k]);""",
+        """                    if (k.endsWith("/")) continue;
                     if (type === "bios" && k.includes("/")) {
                         // flycast-web patch: keep folders in BIOS archives (Flycast reads <system>/dc/).
                         const biosPath = coreFilePath + k.replace(/^\\/+/, "");
@@ -21,24 +30,45 @@ PATCHED = """                    if (k.endsWith("/")) continue;
                         this.gameManager.FS.writeFile(biosPath, data[k]);
                         continue;
                     }
-                    this.gameManager.FS.writeFile(coreFilePath + k.split("/").pop(), data[k]);"""
-
-MARKER = "flycast-web patch: keep folders in BIOS archives"
+                    this.gameManager.FS.writeFile(coreFilePath + k.split("/").pop(), data[k]);""",
+    ),
+    (
+        "first-run options",
+        "flycast-web patch: use default options on a game's first run",
+        """        return "";
+    }
+    loadSettings() {""",
+        """        // flycast-web patch: use default options on a game's first run, before any are saved.
+        if (this.config.defaultOptions) {
+            let rv = "";
+            for (const k in this.config.defaultOptions) {
+                let value = isNaN(this.config.defaultOptions[k]) ? `"${this.config.defaultOptions[k]}"` : this.config.defaultOptions[k];
+                rv += `${k} = ${value}\\n`;
+            }
+            return rv;
+        }
+        return "";
+    }
+    loadSettings() {""",
+    ),
+]
 
 
 def main(path):
     with open(path, encoding="utf-8") as f:
         src = f.read()
-    if MARKER in src:
-        print(f"{path}: already patched")
-        return
-    count = src.count(ORIGINAL)
-    if count != 1:
-        sys.exit(f"{path}: expected the BIOS extraction code exactly once, found {count}. "
-                 "EmulatorJS has changed; update tools/patch_emulatorjs.py.")
+    for name, marker, original, patched in PATCHES:
+        if marker in src:
+            print(f"{path}: {name} patch already applied")
+            continue
+        count = src.count(original)
+        if count != 1:
+            sys.exit(f"{path}: expected the code for the {name} patch exactly once, found {count}. "
+                     "EmulatorJS has changed; update tools/patch_emulatorjs.py.")
+        src = src.replace(original, patched)
+        print(f"{path}: {name} patch applied")
     with open(path, "w", encoding="utf-8") as f:
-        f.write(src.replace(ORIGINAL, PATCHED))
-    print(f"{path}: BIOS folder patch applied")
+        f.write(src)
 
 
 if __name__ == "__main__":
