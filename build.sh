@@ -109,6 +109,8 @@ if [ ! -f EJS-RetroArch/obj-emscripten/.flycast-web-built ]; then
 fi
 
 # --- 5. Build the core --------------------------------------------------------
+# Link Flycast's bundled libzip, which flycast-wasm's link step leaves out.
+python3 "$ROOT/tools/patch_build_prod.py" flycast-wasm/build-prod.sh
 (
   cd flycast-wasm
   EJS_RA="$WORK/EJS-RetroArch" OUT_DIR="$WORK/flycast-wasm/out" bash build-prod.sh
