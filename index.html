@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dreamcast in the browser (flycast-wasm)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101114; color: #e8e8ec; font-family: system-ui, sans-serif; }
+  #picker { max-width: 34rem; margin: 12vh auto; padding: 0 1.5rem; }
+  h1 { font-size: 1.4rem; font-weight: 600; }
+  p { line-height: 1.5; color: #b8b8c0; }
+  .warn { color: #ffb86b; }
+  label { display: inline-block; margin-top: 1rem; padding: .7rem 1.1rem; border-radius: 8px; background: #2b6cff; color: #fff; cursor: pointer; }
+  input[type=file] { display: none; }
+  #game { width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<div id="picker">
+  <h1>Dreamcast in the browser</h1>
+  <p>Pick a disc image to boot it with the flycast-wasm core. CHD or CDI works best, because a GDI needs several track files.</p>
+  <p id="status"></p>
+  <label for="file">Choose game file</label>
+  <input type="file" id="file" accept=".chd,.cdi,.gdi,.cue,.iso,.elf,.bin,.zip,.7z">
+</div>
+<div id="game" hidden></div>
+
+<script>
+  const status = document.getElementById('status');
+  if (!window.crossOriginIsolated) {
+    status.className = 'warn';
+    status.textContent = 'This page is not cross-origin isolated, so threads are off. Open it through serve.py at http://localhost:8080.';
+  }
+
+  async function hasBios() {
+    try { return (await fetch('bios/dc_bios.zip', { method: 'HEAD' })).ok; }
+    catch { return false; }
+  }
+
+  document.getElementById('file').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const bios = await hasBios();
+
+    document.getElementById('picker').hidden = true;
+    document.getElementById('game').hidden = false;
+
+    window.EJS_player = '#game';
+    window.EJS_core = 'flycast';
+    window.EJS_pathToData = 'data/';
+    window.EJS_gameUrl = file;
+    window.EJS_gameName = file.name.replace(/\.[^.]+$/, '');
+    window.EJS_threads = window.crossOriginIsolated;
+    window.EJS_startOnLoaded = true;
+    window.EJS_DEBUG_XX = true; // load EmulatorJS from source; the git checkout has no minified files
+    if (bios) {
+      window.EJS_biosUrl = 'bios/dc_bios.zip';
+    } else {
+      // No BIOS dump supplied: ask Flycast for its high-level BIOS (key name differs by version).
+      window.EJS_defaultOptions = { flycast_hle_bios: 'enabled', reicast_hle_bios: 'enabled' };
+    }
+
+    const loader = document.createElement('script');
+    loader.src = 'data/loader.js';
+    document.body.appendChild(loader);
+  });
+</script>
+</body>
+</html>

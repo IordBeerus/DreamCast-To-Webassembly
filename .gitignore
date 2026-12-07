@@ -1,0 +1,18 @@
+# Build output and downloaded sources
+work/
+site/
+
+# Never commit BIOS dumps or game images
+bios/*
+!bios/.keep
+*.bin
+*.chd
+*.cdi
+*.gdi
+*.cue
+*.iso
+*.7z
+*.zip
+
+# Python cache
+__pycache__/
