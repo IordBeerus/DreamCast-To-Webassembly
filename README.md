@@ -1,8 +1,20 @@
 # Dreamcast in the browser (flycast-wasm)
 
-Builds the [flycast-wasm](https://github.com/nasomers/flycast-wasm) core and serves it with EmulatorJS on your own PC.
+Builds the [flycast-wasm](https://github.com/nasomers/flycast-wasm) core and runs it with [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) in the browser.
 
-## On Windows
+## Play online
+
+**https://iordbeerus.github.io/DreamCast-To-Webassembly/**
+
+Pick your BIOS files (optional) and a game file. Both stay on your device and are never uploaded.
+The first visit reloads once while a helper service worker turns on multi-threading.
+
+The site is rebuilt and deployed by GitHub Actions on every push to `main` (`.github/workflows/pages.yml`).
+One-time setup for the repo owner: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+Source code: this repo, [flycast-wasm](https://github.com/nasomers/flycast-wasm) and [Flycast](https://github.com/flyinghead/flycast) (GPLv2), [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) (GPLv3), [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT).
+
+## Run it locally on Windows
 
 1. Install WSL2 once, from PowerShell as admin: `wsl --install`, then reboot and finish the Ubuntu setup.
 2. In Ubuntu, put this folder in your Linux home (e.g. `~/flycast-web`). Building from `/mnt/c/...` is much slower.

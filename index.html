@@ -4,43 +4,141 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dreamcast in the browser (flycast-wasm)</title>
+<!-- On hosts that can't send COOP/COEP headers (GitHub Pages), this service worker adds them.
+     It reloads the page once on the first visit. Under serve.py it does nothing. -->
+<script src="coi-serviceworker.js"></script>
 <style>
   html, body { margin: 0; height: 100%; background: #101114; color: #e8e8ec; font-family: system-ui, sans-serif; }
-  #picker { max-width: 34rem; margin: 12vh auto; padding: 0 1.5rem; }
+  #picker { max-width: 36rem; margin: 10vh auto; padding: 0 1.5rem; }
   h1 { font-size: 1.4rem; font-weight: 600; }
   p { line-height: 1.5; color: #b8b8c0; }
   .warn { color: #ffb86b; }
-  label { display: inline-block; margin-top: 1rem; padding: .7rem 1.1rem; border-radius: 8px; background: #2b6cff; color: #fff; cursor: pointer; }
+  .ok { color: #7ee2a8; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
+  label { display: inline-block; padding: .7rem 1.1rem; border-radius: 8px; cursor: pointer; }
+  .primary { background: #2b6cff; color: #fff; }
+  .secondary { background: #2a2c33; color: #e8e8ec; }
   input[type=file] { display: none; }
+  small { color: #8a8a94; }
   #game { width: 100vw; height: 100vh; }
 </style>
 </head>
 <body>
 <div id="picker">
   <h1>Dreamcast in the browser</h1>
-  <p>Pick a disc image to boot it with the flycast-wasm core. CHD or CDI works best, because a GDI needs several track files.</p>
-  <p id="status"></p>
-  <label for="file">Choose game file</label>
-  <input type="file" id="file" accept=".chd,.cdi,.gdi,.cue,.iso,.elf,.bin,.zip,.7z">
+  <p>Runs the flycast-wasm core entirely in this tab. Your BIOS and game files stay on your device and are never uploaded.</p>
+  <p id="isolation"></p>
+  <div class="row">
+    <label for="bios" class="secondary">1. BIOS files (optional)</label>
+    <input type="file" id="bios" accept=".bin" multiple>
+    <label for="file" class="primary">2. Choose game file</label>
+    <input type="file" id="file" accept=".chd,.cdi,.gdi,.cue,.iso,.elf,.bin,.zip,.7z">
+  </div>
+  <p id="bios-status"><small>BIOS: select dc_boot.bin and dc_flash.bin dumped from your own Dreamcast. Without them, Flycast's built-in BIOS replacement is used.</small></p>
+  <p><small>CHD or CDI works best, because a GDI needs several track files.</small></p>
 </div>
 <div id="game" hidden></div>
 
 <script>
-  const status = document.getElementById('status');
+  const isolation = document.getElementById('isolation');
   if (!window.crossOriginIsolated) {
-    status.className = 'warn';
-    status.textContent = 'This page is not cross-origin isolated, so threads are off. Open it through serve.py at http://localhost:8080.';
+    isolation.className = 'warn';
+    isolation.textContent = 'Threads are not available yet. If this message stays after a reload, your browser blocked the helper service worker.';
   }
 
-  async function hasBios() {
-    try { return (await fetch('bios/dc_bios.zip', { method: 'HEAD' })).ok; }
-    catch { return false; }
+  // ---- BIOS: build a zip with dc/dc_boot.bin and dc/dc_flash.bin in the browser ----
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
   }
 
+  // Minimal store-only (uncompressed) zip writer.
+  function makeZip(entries) {
+    const enc = new TextEncoder();
+    const local = [], central = [];
+    let offset = 0;
+    for (const { name, data } of entries) {
+      const nameBytes = enc.encode(name);
+      const crc = crc32(data), size = data.length;
+
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true);  // local file header
+      lh.setUint16(4, 20, true);          // version needed
+      lh.setUint16(12, 0x0021, true);     // date: 1980-01-01
+      lh.setUint32(14, crc, true);
+      lh.setUint32(18, size, true);
+      lh.setUint32(22, size, true);
+      lh.setUint16(26, nameBytes.length, true);
+      local.push(new Uint8Array(lh.buffer), nameBytes, data);
+
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true);  // central directory header
+      ch.setUint16(4, 20, true);
+      ch.setUint16(6, 20, true);
+      ch.setUint16(14, 0x0021, true);
+      ch.setUint32(16, crc, true);
+      ch.setUint32(20, size, true);
+      ch.setUint32(24, size, true);
+      ch.setUint16(28, nameBytes.length, true);
+      ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), nameBytes);
+
+      offset += 30 + nameBytes.length + size;
+    }
+    const cdSize = central.reduce((n, p) => n + p.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);   // end of central directory
+    end.setUint16(8, entries.length, true);
+    end.setUint16(10, entries.length, true);
+    end.setUint32(12, cdSize, true);
+    end.setUint32(16, offset, true);
+    return new Blob([...local, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+  }
+
+  let userBiosUrl = null;
+  const biosStatus = document.getElementById('bios-status');
+  document.getElementById('bios').addEventListener('change', async (event) => {
+    const files = [...event.target.files];
+    const find = (n) => files.find((f) => f.name.toLowerCase() === n);
+    const boot = find('dc_boot.bin'), flash = find('dc_flash.bin');
+    if (!boot || !flash) {
+      userBiosUrl = null;
+      biosStatus.className = 'warn';
+      biosStatus.textContent = 'Select both files, named exactly dc_boot.bin and dc_flash.bin.';
+      return;
+    }
+    const zip = makeZip([
+      { name: 'dc/dc_boot.bin', data: new Uint8Array(await boot.arrayBuffer()) },
+      { name: 'dc/dc_flash.bin', data: new Uint8Array(await flash.arrayBuffer()) },
+    ]);
+    if (userBiosUrl) URL.revokeObjectURL(userBiosUrl);
+    userBiosUrl = URL.createObjectURL(zip);
+    biosStatus.className = 'ok';
+    biosStatus.textContent = 'BIOS ready: dc_boot.bin and dc_flash.bin.';
+  });
+
+  // A BIOS zip placed on the server by build.sh (local use only).
+  async function serverBios() {
+    try { return (await fetch('bios/dc_bios.zip', { method: 'HEAD' })).ok ? 'bios/dc_bios.zip' : null; }
+    catch { return null; }
+  }
+
+  // ---- Start the emulator ----
   document.getElementById('file').addEventListener('change', async (event) => {
     const file = event.target.files[0];
     if (!file) return;
-    const bios = await hasBios();
+    const biosUrl = userBiosUrl || await serverBios();
 
     document.getElementById('picker').hidden = true;
     document.getElementById('game').hidden = false;
@@ -53,10 +151,10 @@
     window.EJS_threads = window.crossOriginIsolated;
     window.EJS_startOnLoaded = true;
     window.EJS_DEBUG_XX = true; // load EmulatorJS from source; the git checkout has no minified files
-    if (bios) {
-      window.EJS_biosUrl = 'bios/dc_bios.zip';
+    if (biosUrl) {
+      window.EJS_biosUrl = biosUrl;
     } else {
-      // No BIOS dump supplied: ask Flycast for its high-level BIOS (key name differs by version).
+      // No BIOS: ask Flycast for its high-level BIOS (the option key differs by version).
       window.EJS_defaultOptions = { flycast_hle_bios: 'enabled', reicast_hle_bios: 'enabled' };
     }
 
