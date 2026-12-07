@@ -18,7 +18,7 @@ Source code: this repo, [flycast-wasm](https://github.com/nasomers/flycast-wasm)
 
 ## Single-file version (Chromebooks, offline)
 
-**https://iordbeerus.github.io/DreamCast-To-Webassembly/dreamcast-offline.html** (about 7 MB),
+**https://iordbeerus.github.io/DreamCast-To-Webassembly/dreamcast-offline.html** (about 6 MB),
 also on the [`offline-build`](https://github.com/IordBeerus/DreamCast-To-Webassembly/tree/offline-build) branch.
 
 Download it, then open it from your Downloads folder in Chrome. Everything (emulator,
