@@ -45,6 +45,8 @@ Use any local server above, or the online version.
 ## Tips
 
 - Start with free Dreamcast homebrew in CDI format, then try your own disc dumps (CHD is best).
+- A GDI dump is a `.gdi` file plus several track files, and the page takes one file. Convert it to a single CHD first:
+  `chdman createcd -i game.gdi -o game.chd` (`chdman` comes with MAME).
 - Service workers need `localhost` or HTTPS. Opening the site at `http://<your LAN IP>` from another device won't enable threads.
 - If the page still warns that threads aren't available after a reload, check that the browser isn't in private mode, where service workers may be off.
 - Windows CE titles (e.g. Sega Rally 2) don't run yet: the JIT lacks SH4 MMU support.

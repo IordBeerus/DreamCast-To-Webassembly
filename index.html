@@ -39,7 +39,7 @@
   </div>
   <div id="bios-status"><small>BIOS: select dc_boot.bin (or dc_bios.bin) and dc_flash.bin dumped from your own Dreamcast. Without them, Flycast's built-in BIOS replacement is used.</small></div>
   <button id="bios-forget" class="link" hidden>Forget saved BIOS</button>
-  <p><small>CHD or CDI works best, because a GDI needs several track files.</small></p>
+  <p><small>Use a single CHD or CDI file. A GDI dump has several track files, so convert it first: <code>chdman createcd -i game.gdi -o game.chd</code></small></p>
 </div>
 <div id="game" hidden></div>
 
@@ -256,6 +256,9 @@
     window.EJS_threads = window.crossOriginIsolated;
     window.EJS_startOnLoaded = true;
     window.EJS_DEBUG_XX = true; // load EmulatorJS from source; the git checkout has no minified files
+    // Without this, EmulatorJS wraps .cdi/.gdi files in a generated .cue that treats them
+    // as raw CD tracks, so Flycast can't read them and the game fails to start.
+    window.EJS_disableCue = true;
     if (biosUrl) {
       window.EJS_biosUrl = biosUrl;
     } else {

@@ -121,16 +121,20 @@ if [ ! -f "$WASM" ] || [ ! -f "$JS" ]; then
 fi
 echo "Core built: $WASM ($(du -h "$WASM" | cut -f1))"
 
-# --- 6. EmulatorJS (latest stable 4.x tag) ------------------------------------
+# --- 6. EmulatorJS (pinned; tested with this core) ----------------------------
+EJS_TAG="${EJS_TAG:-v4.2.3}"
+if [ -d EmulatorJS ] && [ "$(git -C EmulatorJS describe --tags 2>/dev/null)" != "$EJS_TAG" ]; then
+  rm -rf EmulatorJS
+fi
 if [ ! -d EmulatorJS ]; then
-  EJS_TAG="$(git ls-remote --tags --refs https://github.com/EmulatorJS/EmulatorJS.git \
-             | awk -F/ '{print $3}' | grep -E '^v?4\.[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)"
   echo "Using EmulatorJS $EJS_TAG"
   git clone --depth 1 --branch "$EJS_TAG" https://github.com/EmulatorJS/EmulatorJS.git
 fi
 rm -rf "$SITE/data"
 cp -r EmulatorJS/data "$SITE/data"
 mkdir -p "$SITE/data/cores"
+# Keep folders when extracting BIOS zips, so dc/dc_boot.bin lands where Flycast looks.
+python3 "$ROOT/tools/patch_emulatorjs.py" "$SITE/data/src/emulator.js"
 
 # --- 7. package the core the way EmulatorJS expects (.data = 7z archive) ----
 PKG="$WORK/pkg"
