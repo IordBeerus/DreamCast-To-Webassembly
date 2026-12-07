@@ -105,6 +105,12 @@ else
 fi
 
 cp "$ROOT/index.html" "$SITE/index.html"
+# Adds the cross-origin isolation headers on servers that can't send them,
+# so site/ works on any static server, not only serve.py.
+cp "$ROOT/vendor/coi-serviceworker/coi-serviceworker.js" "$SITE/coi-serviceworker.js"
 echo
-echo "Done. Start the server with:  python3 serve.py"
+echo "Done. Serve the site/ folder with any static server, for example:"
+echo "  python3 serve.py                      (sends the headers itself)"
+echo "  python3 -m http.server 8080 -d site"
+echo "  npx serve site"
 echo "Then open http://localhost:8080 in Chrome or Firefox."

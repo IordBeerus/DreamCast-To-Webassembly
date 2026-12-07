@@ -12,7 +12,7 @@ The first visit reloads once while a helper service worker turns on multi-thread
 The site is rebuilt and deployed by GitHub Actions on every push to `main` (`.github/workflows/pages.yml`).
 One-time setup for the repo owner: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-Source code: this repo, [flycast-wasm](https://github.com/nasomers/flycast-wasm) and [Flycast](https://github.com/flyinghead/flycast) (GPLv2), [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) (GPLv3), [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT).
+Source code: this repo, [flycast-wasm](https://github.com/nasomers/flycast-wasm) and [Flycast](https://github.com/flyinghead/flycast) (GPLv2), [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) (GPLv3), [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) v0.1.7 (MIT, bundled in `vendor/`).
 
 ## Run it locally on Windows
 
@@ -24,16 +24,27 @@ Source code: this repo, [flycast-wasm](https://github.com/nasomers/flycast-wasm)
    ```
    bash build.sh
    ```
-5. Serve and open:
+5. Serve the `site/` folder with any static server. `serve.py` is optional:
    ```
-   python3 serve.py
+   python3 serve.py                      # sends the isolation headers itself
+   python3 -m http.server 8080 -d site   # plain Python server
+   npx serve site                        # Node
    ```
-   Then open http://localhost:8080 in Chrome or Firefox on Windows and pick a game file.
+   VS Code's Live Server extension pointed at `site/` works too.
+   Then open http://localhost:8080 (or the port your server prints) in Chrome or Firefox and pick a game file.
+
+Servers other than `serve.py` don't send the cross-origin isolation headers, so the bundled
+`coi-serviceworker.js` adds them in the browser. The page reloads once on the first visit while it turns on.
+
+**Why not just double-click `index.html`?** Browsers block what the emulator needs on `file://` pages:
+service workers don't run there, the core files can't be fetched, and multi-threading is unavailable.
+Use any local server above, or the online version.
 
 ## Tips
 
 - Start with free Dreamcast homebrew in CDI format, then try your own disc dumps (CHD is best).
-- If the page warns it isn't cross-origin isolated, you opened it some other way than through `serve.py`.
+- Service workers need `localhost` or HTTPS. Opening the site at `http://<your LAN IP>` from another device won't enable threads.
+- If the page still warns that threads aren't available after a reload, check that the browser isn't in private mode, where service workers may be off.
 - Windows CE titles (e.g. Sega Rally 2) don't run yet: the JIT lacks SH4 MMU support.
 
 ## If something fails

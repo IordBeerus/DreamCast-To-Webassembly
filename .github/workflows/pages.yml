@@ -35,17 +35,6 @@ jobs:
       - name: Build the core and the site
         run: bash build.sh
 
-      - name: Add the cross-origin isolation service worker
-        run: |
-          mkdir -p /tmp/coi && cd /tmp/coi
-          npm pack coi-serviceworker --silent
-          tar -xzf coi-serviceworker-*.tgz
-          if [ -f package/coi-serviceworker.min.js ]; then
-            cp package/coi-serviceworker.min.js "$GITHUB_WORKSPACE/site/coi-serviceworker.js"
-          else
-            cp package/coi-serviceworker.js "$GITHUB_WORKSPACE/site/coi-serviceworker.js"
-          fi
-
       - name: Prepare the site
         run: |
           rm -rf site/bios   # never publish BIOS files
