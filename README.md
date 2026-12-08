@@ -67,3 +67,7 @@ Use any local server above, or the online version.
 - **Build step:** the output of `build-prod.sh` says what's missing; `sudo apt install ninja-build build-essential` covers most gaps.
 - **"Core not found" / blank screen:** open the browser console (F12) and note which `data/cores/...` file it requested.
   The packaging step guesses EmulatorJS's naming; rename a copy to match if it differs.
+
+  ## Where to get roms for it
+
+  **Internet Archive:** use this link *https://archive.org/download/sega-dreamcast-roms* to get roms for the emulator.
