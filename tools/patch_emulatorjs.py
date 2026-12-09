@@ -17,6 +17,17 @@
    disables core caching. Debug mode now also needs EJS_VERBOSE, so the page
    can load the sources without slowing games down.
 
+4. Game data without extra copies: the game file is written into the
+   emulator's file system with FS.writeFile, which copies it. For a 700 MB
+   disc that is one more 700 MB copy, enough to fail on a Chromebook. Game
+   files are now handed to the file system as they are.
+
+5. A hook before the game starts: window.EJS_beforeGameStart(FS, fileName)
+   runs after the game file is written and before the core opens it. The page
+   uses it to write a .gdi or .cue set's track files straight into the file
+   system, instead of bundling them into a zip that is read, unpacked and
+   copied again (three to four copies of a 1 GB disc set at once).
+
 Usage: python3 patch_emulatorjs.py path/to/data/src/emulator.js
 Fails loudly if the expected code isn't found, e.g. after an EmulatorJS update.
 """
@@ -64,7 +75,47 @@ PATCHES = [
         """        // flycast-web patch: verbose logging is opt-in (EJS_DEBUG_XX alone only loads the sources).
         this.debug = (window.EJS_DEBUG_XX === true && window.EJS_VERBOSE === true);""",
     ),
+    (
+        "game data without copies (single file)",
+        "flycast-web patch: game file handed over without a copy",
+        """                    if (fileName === "!!notCompressedData") {
+                        this.gameManager.FS.writeFile(altName, fileData);
+                        fileNames.push(altName);
+                    } else {
+                        this.gameManager.FS.writeFile(`/${fileName}`, fileData);""",
+        """                    if (fileName === "!!notCompressedData") {
+                        // flycast-web patch: game file handed over without a copy.
+                        this.flycastWebWriteOwned(altName, fileData);
+                        fileNames.push(altName);
+                    } else {
+                        this.flycastWebWriteOwned(`/${fileName}`, fileData);""",
+    ),
+    (
+        "hook before the game starts",
+        "flycast-web patch: EJS_beforeGameStart hook",
+        """                    resolve();
+                });
+            }
+            const downloadFile = async () => {""",
+        """                    // flycast-web patch: EJS_beforeGameStart hook, e.g. to add a disc set's tracks.
+                    const hook = (typeof window.EJS_beforeGameStart === "function") ? window.EJS_beforeGameStart(this.gameManager.FS, this.fileName) : null;
+                    Promise.resolve(hook).then(resolve, (e) => this.startGameError(String(e && e.message || e)));
+                });
+            }
+            const downloadFile = async () => {""",
+    ),
 ]
+
+# Appended once at the end of emulator.js
+APPENDIX = """
+// flycast-web patch: write a file into the emulator's file system without copying it.
+EmulatorJS.prototype.flycastWebWriteOwned = function (path, data) {
+    const FS = this.gameManager.FS;
+    const stream = FS.open(path, "w+");
+    try { FS.write(stream, data, 0, data.length, 0, true); } finally { FS.close(stream); }
+};
+"""
+APPENDIX_MARKER = "flycast-web patch: write a file into the emulator's file system without copying it."
 
 
 def main(path):
@@ -80,6 +131,9 @@ def main(path):
                      "EmulatorJS has changed; update tools/patch_emulatorjs.py.")
         src = src.replace(original, patched)
         print(f"{path}: {name} patch applied")
+    if APPENDIX_MARKER not in src:
+        src = src.rstrip("\n") + "\n" + APPENDIX
+        print(f"{path}: file-system helper added")
     with open(path, "w", encoding="utf-8") as f:
         f.write(src)
 

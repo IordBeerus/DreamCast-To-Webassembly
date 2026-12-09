@@ -133,7 +133,7 @@
   }
   .menu-hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 6px 16px; border-radius: 999px; background: rgba(255,255,255,.72); color: var(--ink); font-size: 15px; text-align: center; box-shadow: 0 2px 8px rgba(30,60,120,.15); }
   .menu-hint.warn { bottom: 58px; background: rgba(255,244,214,.9); }
-  .menu-hint.msg { bottom: auto; top: 62px; max-width: min(720px, calc(100vw - 32px)); width: auto; background: rgba(255,255,255,.94); font-size: 16px; line-height: 1.45; border-radius: 18px; padding: 10px 18px; }
+  .menu-hint.msg { z-index: 7; bottom: auto; top: 62px; max-width: min(720px, calc(100vw - 32px)); width: auto; background: rgba(255,255,255,.94); font-size: 16px; line-height: 1.45; border-radius: 18px; padding: 10px 18px; }
   .menu-hint.msg.error { background: #fff1e6; box-shadow: 0 0 0 3px rgba(234,134,83,.55), 0 2px 8px rgba(30,60,120,.15); }
   .touch-only { display: none; }
   @media (hover: none) { .touch-only { display: inline; } .pointer-only { display: none; } }
@@ -1101,47 +1101,6 @@
     return [...new Set(names)];
   }
 
-  async function crc32File(file, onBytes) {
-    let crc = 0xFFFFFFFF;
-    const reader = file.stream().getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      for (let i = 0; i < value.length; i++) crc = CRC_TABLE[(crc ^ value[i]) & 0xFF] ^ (crc >>> 8);
-      onBytes(value.length);
-    }
-    return (crc ^ 0xFFFFFFFF) >>> 0;
-  }
-
-  // Uncompressed zip whose entries point at the File objects (no full copy in memory here).
-  async function zipFiles(entries, onProgress) {
-    const enc = new TextEncoder();
-    const total = entries.reduce((n, e) => n + e.file.size, 0);
-    let done = 0;
-    const local = [], central = [];
-    let offset = 0;
-    for (const { name, file } of entries) {
-      const nameBytes = enc.encode(name);
-      const crc = await crc32File(file, (n) => { done += n; onProgress(done / total); });
-      const lh = new DataView(new ArrayBuffer(30));
-      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(12, 0x0021, true);
-      lh.setUint32(14, crc, true); lh.setUint32(18, file.size, true); lh.setUint32(22, file.size, true);
-      lh.setUint16(26, nameBytes.length, true);
-      local.push(new Uint8Array(lh.buffer), nameBytes, file);
-      const ch = new DataView(new ArrayBuffer(46));
-      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(14, 0x0021, true);
-      ch.setUint32(16, crc, true); ch.setUint32(20, file.size, true); ch.setUint32(24, file.size, true);
-      ch.setUint16(28, nameBytes.length, true); ch.setUint32(42, offset, true);
-      central.push(new Uint8Array(ch.buffer), nameBytes);
-      offset += 30 + nameBytes.length + file.size;
-    }
-    const cdSize = central.reduce((n, p) => n + p.length, 0);
-    const end = new DataView(new ArrayBuffer(22));
-    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
-    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
-    return new Blob([...local, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
-  }
-
   let preparing = false;
   async function handleFiles(fileList) {
     const files = [...fileList];
@@ -1176,24 +1135,17 @@
       return;
     }
 
-    const entries = [{ name: list.name, file: list }, ...wanted.map((n) => ({ name: n, file: byName.get(n.toLowerCase()) }))];
-    const total = entries.reduce((n, e) => n + e.file.size, 0);
+    // The tracks are written into the emulator one by one just before the game starts,
+    // so the set is held in memory once (bundling it into a zip took three to four copies).
+    const tracks = wanted.map((n) => ({ name: n, file: byName.get(n.toLowerCase()) }));
+    const total = tracks.reduce((n, t) => n + t.file.size, 0);
     if (total >= 4 * 1024 ** 3) {
       blip('back');
       showDiscMessage('This disc set is over 4 GB, too large to load in a browser tab. Convert it to a CHD file first (see Help).', true);
       return;
     }
-    preparing = true;
-    const title = list.name.replace(/\.[^.]+$/, '');
-    try {
-      const zip = await zipFiles(entries, (p) => showDiscMessage(`Preparing ${title}: ${Math.round(p * 100)}%`));
-      showDiscMessage('');
-      startGame(new File([zip], `${title}.zip`, { type: 'application/zip' }), title);
-    } catch (err) {
-      showDiscMessage(`Couldn't read the track files (${err.message}). Try again, or convert the disc to a CHD file (see Help).`, true);
-    } finally {
-      preparing = false;
-    }
+    showDiscMessage('');
+    startGame(list, list.name.replace(/\.[^.]+$/, ''), tracks);
   }
 
   // Dropped files and folders, kept in groups: every GDI set names its tracks track01.bin
@@ -1863,7 +1815,7 @@
     } catch { /* storage unavailable: nothing saved to correct */ }
   }
   let started = false;
-  async function startGame(file, displayTitle) {
+  async function startGame(file, displayTitle, tracks = []) {
     if (started) return;
     started = true;
     blip('select');
@@ -1897,6 +1849,22 @@
     // Without this, EmulatorJS wraps .cdi/.gdi files in a generated .cue that treats them
     // as raw CD tracks, so Flycast can't read them and the game fails to start.
     window.EJS_disableCue = true;
+    // EmulatorJS would also save a copy of every game under 1 GB into browser storage
+    // (one more full copy in memory, and hundreds of MB written to disk each time).
+    window.EJS_CacheLimit = 0;
+    // Disc sets: write each track into the emulator's file system before the game starts.
+    window.EJS_beforeGameStart = tracks.length ? async (FS) => {
+      for (let i = 0; i < tracks.length; i++) {
+        const { name, file } = tracks[i];
+        if (window.EJS_emulator && window.EJS_emulator.textElem) {
+          window.EJS_emulator.textElem.innerText = `Loading track ${i + 1} of ${tracks.length}`;
+        }
+        const data = new Uint8Array(await file.arrayBuffer());
+        const stream = FS.open('/' + name, 'w+');
+        try { FS.write(stream, data, 0, data.length, 0, true); } finally { FS.close(stream); }
+      }
+    } : null;
+    watchStart();
     if (biosUrl) window.EJS_biosUrl = biosUrl;
     const hle = biosUrl ? 'disabled' : 'enabled'; // no BIOS files: use Flycast's built-in replacement
     const { preset } = currentPreset();
@@ -1921,6 +1889,39 @@
     loader.src = offline ? offline.loader : 'data/loader.js';
     document.body.appendChild(loader);
   }
+
+  /* ---------- When a game fails to start, say why ----------
+     EmulatorJS shows only "Failed to start game" and logs the cause to the console. */
+  let startDetail = '';
+  const consoleWarn = console.warn.bind(console);
+  console.warn = (...args) => {
+    if (typeof args[0] === 'string' && args[0].startsWith('Failed to start game') && args.length > 1) {
+      startDetail = args.slice(1).map((a) => (a && a.message ? `${a.name || 'Error'}: ${a.message}` : String(a))).join(' ');
+    }
+    return consoleWarn(...args);
+  };
+  const noteError = (msg) => { if (started && !startDetail && msg) startDetail = String(msg); };
+  window.addEventListener('error', (e) => noteError(e.message));
+  window.addEventListener('unhandledrejection', (e) => noteError(e.reason && (e.reason.message || e.reason)));
+
+  function watchStart() {
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      const emu = window.EJS_emulator;
+      if (emu && emu.started) { clearInterval(timer); return; }
+      if (!(emu && emu.failedToStart) && Date.now() - t0 < 180000) return;
+      clearInterval(timer);
+      if (!(emu && emu.failedToStart)) return;
+      const detail = startDetail || (emu.textElem && emu.textElem.innerText) || 'no details';
+      const memory = /memory|allocation|RangeError|Array buffer|OOM|Aborted\(\)/i.test(detail);
+      showDiscMessage(memory
+        ? `The game didn't fit in this device's memory (${detail}). Use a CHD file instead of a GDI set (see Help), close other tabs, and choose Eject to try again.`
+        : `The game didn't start: ${detail}. Choose Eject and try again; if it keeps happening, send this message to whoever maintains this page.`, true);
+    }, 500);
+  }
+
+  // Clear game copies older versions of this page left in browser storage.
+  try { indexedDB.deleteDatabase('EmulatorJS-roms'); indexedDB.deleteDatabase('EmulatorJS-bios'); } catch {}
 
   /* ---------- Eject: save game data, then return to the menu ---------- */
   const eject = document.getElementById('eject');
